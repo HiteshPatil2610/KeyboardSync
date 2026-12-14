@@ -337,10 +337,11 @@ class LegionC195ProfileBackend:
         result = self._device.send_feature_report(packet)
         if result is not None and int(result) < 0:
             raise OSError("HIDAPI reported a failed C195 profile write")
-        print(
-            f"Sent profile update: profile {self.profile_id}, color {color.hex}",
-            flush=True,
-        )
+        if sys.stdout is not None:
+            print(
+                f"Sent profile update: profile {self.profile_id}, color {color.hex}",
+                flush=True,
+            )
 
     def close(self) -> None:
         self._close_device()

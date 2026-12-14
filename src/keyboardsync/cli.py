@@ -1,4 +1,4 @@
-"""Command line entry point for screen-color dry runs."""
+"""Command line entry point for screen-to-keyboard color mapping."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import json
 import sys
 import time
 
-from keyboardsync.backend import ConsoleDryRunBackend
+from keyboardsync.backend import ConsoleDryRunBackend, LegionC195HIDBackend
 from keyboardsync.capture import MonitorCapture
 from keyboardsync.pipeline import ColorPipeline
 from keyboardsync.policies import create_policy
@@ -16,9 +16,20 @@ from keyboardsync.policies import create_policy
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="keyboardsync",
-        description="Map the bottom screen band to keyboard zones (dry-run only).",
+        description="Map the bottom screen band to keyboard zones.",
     )
     parser.add_argument("--mode", choices=("bottom-band", "uniform"), default="bottom-band")
+    parser.add_argument(
+        "--backend",
+        choices=("dry-run", "legion-c195"),
+        default="dry-run",
+        help="Output target; dry-run is the safe default.",
+    )
+    parser.add_argument(
+        "--confirm-device",
+        action="store_true",
+        help="Required acknowledgement before sending colors to the C195 keyboard.",
+    )
     parser.add_argument(
         "--band-height",
         type=float,
@@ -42,6 +53,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--smoothing", type=float, default=0.35)
     parser.add_argument("--list-monitors", action="store_true")
+    parser.add_argument(
+        "--list-hid",
+        action="store_true",
+        help="List HID interfaces for VID_048D&PID_C195 without writing to them.",
+    )
     return parser
 
 
@@ -52,6 +68,26 @@ def main() -> int:
     if args.list_monitors:
         print(json.dumps(MonitorCapture.list_monitors(), indent=2))
         return 0
+    if args.list_hid:
+        try:
+            devices = LegionC195HIDBackend.enumerate_interfaces()
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"keyboardsync: {error}", file=sys.stderr)
+            return 2
+        # The HID path can contain a device serial; omit it from displayed output.
+        for device in devices:
+            device.pop("path", None)
+        print(json.dumps(devices, indent=2))
+        return 0
+    if args.backend == "legion-c195" and not args.confirm_device:
+        parser.error(
+            "--backend legion-c195 sends colors to the keyboard; "
+            "add --confirm-device to enable hardware output"
+        )
+    if args.backend == "dry-run" and args.confirm_device:
+        parser.error("--confirm-device is only valid with --backend legion-c195")
+    if args.backend == "legion-c195" and args.zones != LegionC195HIDBackend.ZONE_COUNT:
+        parser.error("--backend legion-c195 requires exactly 24 zones")
     if args.zones < 1:
         parser.error("--zones must be at least 1")
     if args.fps <= 0:
@@ -63,25 +99,31 @@ def main() -> int:
     if not 0.0 <= args.smoothing <= 1.0:
         parser.error("--smoothing must be between 0 and 1")
 
-    pipeline = ColorPipeline(
-        policy=create_policy(args.mode, args.band_height, args.picker),
-        output=ConsoleDryRunBackend(),
-        zone_count=args.zones,
-        smoothing=args.smoothing,
-    )
     period = 1.0 / args.fps
     remaining = args.frames
 
     try:
-        with MonitorCapture(args.monitor) as capture:
-            while True:
-                frame_started = time.perf_counter()
-                pipeline.process(capture.grab())
-                if remaining > 0:
-                    remaining -= 1
-                    if remaining == 0:
-                        break
-                time.sleep(max(0.0, period - (time.perf_counter() - frame_started)))
+        backend = (
+            ConsoleDryRunBackend()
+            if args.backend == "dry-run"
+            else LegionC195HIDBackend()
+        )
+        with backend:
+            pipeline = ColorPipeline(
+                policy=create_policy(args.mode, args.band_height, args.picker),
+                output=backend,
+                zone_count=args.zones,
+                smoothing=args.smoothing,
+            )
+            with MonitorCapture(args.monitor) as capture:
+                while True:
+                    frame_started = time.perf_counter()
+                    pipeline.process(capture.grab())
+                    if remaining > 0:
+                        remaining -= 1
+                        if remaining == 0:
+                            break
+                    time.sleep(max(0.0, period - (time.perf_counter() - frame_started)))
     except KeyboardInterrupt:
         return 130
     except (OSError, RuntimeError, ValueError) as error:

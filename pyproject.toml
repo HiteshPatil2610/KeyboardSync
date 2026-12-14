@@ -13,6 +13,9 @@ dependencies = [
   "Pillow>=10,<13",
 ]
 
+[project.optional-dependencies]
+hid = ["hidapi>=0.14,<1"]
+
 [project.scripts]
 keyboardsync = "keyboardsync.cli:main"
 

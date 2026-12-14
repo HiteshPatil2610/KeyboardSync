@@ -8,7 +8,7 @@ from keyboardsync.models import RGB
 class ExponentialSmoother:
     """Smooth color motion and ignore tiny output changes (RGB deadband)."""
 
-    def __init__(self, alpha: float = 0.35, deadband: int = 3) -> None:
+    def __init__(self, alpha: float = 0.2, deadband: int = 3) -> None:
         if not 0.0 <= alpha <= 1.0:
             raise ValueError("alpha must be between 0 and 1")
         if not 0 <= deadband <= 255:

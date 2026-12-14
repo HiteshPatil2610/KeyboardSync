@@ -38,7 +38,7 @@ References: [Lenovo PSREF](https://psref.lenovo.com/Product/Legion/Legion_Pro_5_
 
 ## Requested color behavior
 
-The user wants the bottom 10–15% of the selected display split into 24 equal-width vertical strips. Each strip is analyzed separately and mapped left-to-right to one keyboard zone. The default band is 12.5%; the picker defaults to average, dominant quantized color remains available, smoothing defaults to 0.35, a three-level RGB deadband suppresses tiny changes, and unchanged frames are not rewritten. `--reverse-zones` flips the mapping if physical ID order runs the opposite way.
+The user wants the bottom 10–15% of the selected display split into 24 equal-width vertical strips. Each strip is analyzed separately and mapped left-to-right to one keyboard zone. The default band is 12.5%; the picker defaults to average, dominant quantized color remains available, smoothing defaults to 0.2, a three-level RGB deadband suppresses tiny changes, and unchanged frames are not rewritten. `--reverse-zones` flips the mapping if physical ID order runs the opposite way.
 
 ## Implementation boundary
 

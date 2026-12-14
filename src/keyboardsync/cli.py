@@ -59,8 +59,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--smoothing",
         type=float,
-        default=0.35,
-        help="Temporal blend alpha; lower values smooth more (default 0.35).",
+        default=0.2,
+        help="Temporal blend alpha; lower values smooth more (default 0.2).",
     )
     parser.add_argument(
         "--color-deadband",

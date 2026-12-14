@@ -63,7 +63,7 @@ keyboardsync --mode bottom-band --monitor 1 --fps 20 --frames 0
 After checking the preview, enable hardware output explicitly:
 
 ```powershell
-keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.35 --color-deadband 3 --frames 0
+keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --frames 0
 ```
 
 The C195 backend reads the active profile, enables direct mode, and streams zone colors. It does not save or switch profiles or change brightness. On normal exit or Ctrl+C it asks the keyboard to leave direct mode. Close Lenovo lighting utilities or other RGB tools if they are already controlling the HID interface.
@@ -74,7 +74,7 @@ Use one shared sampled-average color for every zone:
 keyboardsync --mode uniform --frames 1
 ```
 
-`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing); the default is `0.35`. `--color-deadband 3` suppresses tiny per-zone changes, and identical output frames are not sent again. Dry-run colors are listed left to right. Add `--reverse-zones` if the keyboard order is mirrored.
+`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing); the default is `0.2`. `--color-deadband 3` suppresses tiny per-zone changes, and identical output frames are not sent again. Dry-run colors are listed left to right. Add `--reverse-zones` if the keyboard order is mirrored.
 
 ## Hardware status and limitations
 

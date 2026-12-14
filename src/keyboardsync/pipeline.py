@@ -18,7 +18,7 @@ class ColorPipeline:
         policy: ColorPolicy,
         output: OutputBackend,
         zone_count: int = 24,
-        smoothing: float = 0.35,
+        smoothing: float = 0.2,
         color_deadband: int = 3,
     ) -> None:
         if zone_count < 1:

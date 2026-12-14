@@ -59,11 +59,13 @@ class DominantHueAnalyzer:
         self,
         image: Image.Image,
         exclude_rect: tuple[int, int, int, int] | None = None,
+        coordinate_size: tuple[int, int] | None = None,
     ) -> HueAnalysis:
         """Analyze a full monitor image, optionally masking a pixel rectangle.
 
         ``exclude_rect`` uses coordinates relative to the original image and
-        follows the ``(left, top, right, bottom)`` convention.
+        follows the ``(left, top, right, bottom)`` convention. ``coordinate_size``
+        gives the source monitor dimensions when ``image`` is already sampled.
         """
         if image.width < 1 or image.height < 1:
             raise ValueError("cannot analyze an empty image")
@@ -71,7 +73,9 @@ class DominantHueAnalyzer:
         sample = image.convert("RGB")
         sample.thumbnail(self.sample_size, Image.Resampling.BOX)
         width, height = sample.size
-        original_width, original_height = image.size
+        original_width, original_height = coordinate_size or image.size
+        if original_width < 1 or original_height < 1:
+            raise ValueError("coordinate_size values must be positive")
         rgb_data = sample.tobytes()
         hsv_data = sample.convert("HSV").tobytes()
 

@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-from ctypes import wintypes
 import sys
+import time
 import tkinter as tk
+from collections import deque
+from ctypes import wintypes
 from tkinter import font as tkfont
+from typing import Any
 
 from keyboardsync.capture import MonitorCapture
 from keyboardsync.hue_analysis import DominantHueAnalyzer, HueAnalysis
+from keyboardsync.preview_capture import GdiPreviewCapture
 
 
 BACKGROUND = "#101820"
@@ -62,13 +66,44 @@ def _native_window_bounds(root: tk.Tk) -> tuple[int, int, int, int]:
     return (left, top, left + root.winfo_width(), top + root.winfo_height())
 
 
+class _WindowsTimerResolution:
+    """Request 1 ms timer resolution only while the preview is running."""
+
+    def __init__(self) -> None:
+        self._winmm: Any | None = None
+        self._active = False
+
+    def __enter__(self) -> _WindowsTimerResolution:
+        if sys.platform != "win32":
+            return self
+        try:
+            winmm = ctypes.WinDLL("winmm", use_last_error=True)
+            winmm.timeBeginPeriod.argtypes = (wintypes.UINT,)
+            winmm.timeBeginPeriod.restype = wintypes.UINT
+            winmm.timeEndPeriod.argtypes = (wintypes.UINT,)
+            winmm.timeEndPeriod.restype = wintypes.UINT
+            if winmm.timeBeginPeriod(1) == 0:
+                self._winmm = winmm
+                self._active = True
+        except (AttributeError, OSError):
+            # Keep the preview usable with the system's default timer rate.
+            pass
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        if self._active and self._winmm is not None:
+            self._winmm.timeEndPeriod(1)
+            self._active = False
+            self._winmm = None
+
+
 class ScreenColorPreview:
     """Capture a monitor, display its dominant hue, and mask this window."""
 
     def __init__(
         self,
         root: tk.Tk,
-        capture: MonitorCapture,
+        capture: MonitorCapture | GdiPreviewCapture,
         monitor: dict[str, int],
         monitor_index: int,
         fps: float,
@@ -77,8 +112,12 @@ class ScreenColorPreview:
         self.capture = capture
         self.monitor = monitor
         self.monitor_index = monitor_index
-        self.interval_ms = max(100, round(1000 / fps))
-        self.analyzer = DominantHueAnalyzer()
+        self.target_fps = fps
+        self.frame_period = 1 / fps
+        self.source_size = (monitor["width"], monitor["height"])
+        sample_size = getattr(capture, "sample_size", (96, 54))
+        self.analyzer = DominantHueAnalyzer(sample_size=sample_size)
+        self.frame_starts: deque[float] = deque()
         self.frame_count = 0
         self.paused = False
         self.closed = False
@@ -171,7 +210,9 @@ class ScreenColorPreview:
             font=self.font_note,
         )
         self.details_label.pack(anchor="w", pady=(9, 3))
-        self.status = tk.StringVar(value="Starting screen analysis...")
+        self.status = tk.StringVar(
+            value=f"Starting screen analysis · target {fps:g} fps..."
+        )
         self.status_label = tk.Label(
             content,
             textvariable=self.status,
@@ -233,21 +274,37 @@ class ScreenColorPreview:
     def _update_preview(self) -> None:
         if self.closed:
             return
+        frame_started = time.perf_counter()
         try:
             if not self.paused:
                 image = self.capture.grab()
-                result = self.analyzer.analyze(image, self._overlay_rect())
+                result = self.analyzer.analyze(
+                    image,
+                    self._overlay_rect(),
+                    coordinate_size=self.source_size,
+                )
                 self.frame_count += 1
-                self._show_result(result)
+                self.frame_starts.append(frame_started)
+                cutoff = frame_started - 1.0
+                while self.frame_starts and self.frame_starts[0] < cutoff:
+                    self.frame_starts.popleft()
+                actual_fps = 0.0
+                if len(self.frame_starts) > 1:
+                    elapsed = self.frame_starts[-1] - self.frame_starts[0]
+                    if elapsed > 0:
+                        actual_fps = (len(self.frame_starts) - 1) / elapsed
+                self._show_result(result, actual_fps)
         except Exception as error:
             self.status.set(f"Preview error: {type(error).__name__}: {error}")
             self.status_label.configure(fg=ERROR)
             print(f"keyboardsync-preview: {error}", file=sys.stderr)
         finally:
             if not self.closed:
-                self.root.after(self.interval_ms, self._update_preview)
+                elapsed = time.perf_counter() - frame_started
+                delay_ms = max(1, round((self.frame_period - elapsed) * 1000))
+                self.root.after(delay_ms, self._update_preview)
 
-    def _show_result(self, result: HueAnalysis) -> None:
+    def _show_result(self, result: HueAnalysis, actual_fps: float) -> None:
         color = result.color
         self.color_swatch.configure(bg=color.hex)
         self.hex_label.configure(text=color.hex)
@@ -268,7 +325,8 @@ class ScreenColorPreview:
             )
         )
         self.status.set(
-            f"Live · frame {self.frame_count} · keyboard output disabled"
+            f"Live · {actual_fps:.1f}/{self.target_fps:g} fps · "
+            f"frame {self.frame_count}"
         )
         self.status_label.configure(fg=MUTED)
 
@@ -297,16 +355,16 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fps",
         type=float,
-        default=8.0,
-        help="Screen analysis update rate, from 1 to 20 frames per second.",
+        default=30.0,
+        help="Screen analysis update rate, from 1 to 30 frames per second.",
     )
     return parser
 
 
 def main() -> int:
     args = _parser().parse_args()
-    if not 1 <= args.fps <= 20:
-        _parser().error("--fps must be between 1 and 20")
+    if not 1 <= args.fps <= 30:
+        _parser().error("--fps must be between 1 and 30")
 
     try:
         monitors = MonitorCapture.list_monitors()
@@ -316,7 +374,12 @@ def main() -> int:
                 f"choose an index from 1 to {len(monitors) - 1}"
             )
         monitor = monitors[args.monitor]
-        with MonitorCapture(args.monitor) as capture:
+        capture_context = (
+            GdiPreviewCapture(monitor)
+            if sys.platform == "win32"
+            else MonitorCapture(args.monitor)
+        )
+        with _WindowsTimerResolution(), capture_context as capture:
             root = tk.Tk()
             preview = ScreenColorPreview(
                 root,

@@ -92,6 +92,12 @@ keyboardsync --backend legion-c195-profile --confirm-device --confirm-profile-wr
 
 `--frames 1` sends one sampled color update and exits. `--frames 0` keeps sampling and may repeatedly change the selected saved profile; stop it with Ctrl+C. The profile-update path has only been matched to your Legion Space capture, not validated as continuous ambient lighting on the laptop.
 
+## Color picker window
+
+Double-click `Open-KeyboardSync-Color-Picker.bat` to open a small window with preset colors and a custom color picker. Choose a color and press **Apply to keyboard** to write it to saved profile 5. The window uses the same captured C195 profile report as the command-line backend and does not need you to copy a command for each color.
+
+The project environment and HID extra must already be installed. The Apply button updates saved profile 5, so its color is persistent. The app opens the keyboard HID interface only after you press Apply.
+
 For a shared full-screen color instead of sampling only the bottom band:
 
 ```powershell
@@ -115,6 +121,7 @@ src/keyboardsync/
   backend.py       dry-run and experimental C195 HID outputs
   capture.py       monitor capture
   cli.py           command-line entry point
+  gui.py           preset and custom color picker window
   models.py        RGB and zone-frame types
   pipeline.py      policy + smoothing orchestration
   policies.py      shared bottom-band and per-cell color policies

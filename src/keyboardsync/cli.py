@@ -13,8 +13,24 @@ from keyboardsync.backend import (
     LegionC195ProfileBackend,
 )
 from keyboardsync.capture import MonitorCapture
+from keyboardsync.models import RGB
 from keyboardsync.pipeline import ColorPipeline
-from keyboardsync.policies import create_policy
+from keyboardsync.policies import SolidColorPolicy, create_policy
+
+
+def _parse_hex_color(value: str) -> RGB:
+    hex_color = value.strip().removeprefix("#")
+    if len(hex_color) != 6:
+        raise argparse.ArgumentTypeError("color must be six hex digits, such as FF0000")
+    try:
+        channels = tuple(
+            int(hex_color[index : index + 2], 16) for index in (0, 2, 4)
+        )
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            "color must be six hex digits, such as FF0000"
+        ) from error
+    return RGB(*channels)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -30,6 +46,12 @@ def _parser() -> argparse.ArgumentParser:
             "bottom-uniform shares one sampled bottom-band color across all zones; "
             "bottom-band analyzes each zone separately; uniform samples the full screen."
         ),
+    )
+    parser.add_argument(
+        "--solid-color",
+        type=_parse_hex_color,
+        metavar="RRGGBB",
+        help="Use this fixed color for every zone instead of analyzing the screen.",
     )
     parser.add_argument(
         "--backend",
@@ -161,9 +183,10 @@ def main() -> int:
         and args.zones != LegionC195ProfileBackend.ZONE_COUNT
     ):
         parser.error("--backend legion-c195-profile requires exactly 24 zones")
-    if args.backend == "legion-c195-profile" and args.mode not in (
-        "bottom-uniform",
-        "uniform",
+    if (
+        args.backend == "legion-c195-profile"
+        and args.solid_color is None
+        and args.mode not in ("bottom-uniform", "uniform")
     ):
         parser.error(
             "--backend legion-c195-profile requires a uniform color mode "
@@ -208,11 +231,15 @@ def main() -> int:
             backend = LegionC195ProfileBackend(profile_id=args.profile_id)
         with backend:
             pipeline = ColorPipeline(
-                policy=create_policy(
-                    args.mode,
-                    args.band_height,
-                    args.picker,
-                    reverse_zones=args.reverse_zones,
+                policy=(
+                    SolidColorPolicy(args.solid_color)
+                    if args.solid_color is not None
+                    else create_policy(
+                        args.mode,
+                        args.band_height,
+                        args.picker,
+                        reverse_zones=args.reverse_zones,
+                    )
                 ),
                 output=backend,
                 zone_count=args.zones,

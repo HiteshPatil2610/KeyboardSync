@@ -84,6 +84,12 @@ If you choose to update a saved profile, the hardware command is:
 keyboardsync --backend legion-c195-profile --confirm-device --confirm-profile-write --profile-id 5 --mode bottom-uniform --band-height 0.125 --picker average --monitor 1 --fps 2 --frames 0
 ```
 
+To send one fixed red color instead of sampling the screen, use `--solid-color FF0000` and one frame:
+
+```powershell
+keyboardsync --backend legion-c195-profile --confirm-device --confirm-profile-write --profile-id 5 --solid-color FF0000 --frames 1
+```
+
 `--frames 1` sends one sampled color update and exits. `--frames 0` keeps sampling and may repeatedly change the selected saved profile; stop it with Ctrl+C. The profile-update path has only been matched to your Legion Space capture, not validated as continuous ambient lighting on the laptop.
 
 For a shared full-screen color instead of sampling only the bottom band:

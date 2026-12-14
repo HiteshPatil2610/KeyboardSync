@@ -17,6 +17,18 @@ class ColorPolicy(Protocol):
         """Return exactly one RGB value for each logical keyboard zone."""
 
 
+class SolidColorPolicy:
+    """Return one explicitly chosen color for every zone."""
+
+    def __init__(self, color: RGB) -> None:
+        self.color = color
+
+    def analyze(self, frame: Image.Image, zone_count: int) -> tuple[RGB, ...]:
+        if zone_count < 1:
+            raise ValueError("zone_count must be positive")
+        return (self.color,) * zone_count
+
+
 def _average_color(image: Image.Image) -> RGB:
     mean = ImageStat.Stat(image.convert("RGB")).mean
     return RGB(*(round(channel) for channel in mean[:3]))

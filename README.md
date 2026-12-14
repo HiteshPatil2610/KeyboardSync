@@ -94,7 +94,7 @@ keyboardsync --backend legion-c195-profile --confirm-device --confirm-profile-wr
 
 ## Color picker window
 
-Double-click `Open-KeyboardSync-Color-Picker.bat` to open a small window with preset colors and a custom color picker. Choose a color and press **Apply to keyboard** to write it to saved profile 5. The window uses the same captured C195 profile report as the command-line backend and does not need you to copy a command for each color.
+Double-click `Open-KeyboardSync-Color-Picker.bat` to open the lightweight Tkinter color picker. It uses standard Tkinter controls, offers eight named presets and a custom color picker, and shows a preview before applying. Press **Apply to keyboard** to write the color to saved profile 5. It adds no GUI packages and uses the same captured C195 profile report as the command-line backend.
 
 The project environment and HID extra must already be installed. The Apply button updates saved profile 5, so its color is persistent. The app opens the keyboard HID interface only after you press Apply.
 

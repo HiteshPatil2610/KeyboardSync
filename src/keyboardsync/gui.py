@@ -1,4 +1,4 @@
-"""A compact color picker for the Legion C195 keyboard."""
+"""A lightweight Tkinter color picker for the Legion C195 keyboard."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from keyboardsync.models import RGB, ZoneFrame
 
 PROFILE_ID = 5
 ZONE_COUNT = 24
-BG = "#0D1422"
-CARD = "#151F30"
-CARD_HOVER = "#1B2940"
-TEXT = "#EEF3FB"
-MUTED = "#95A4BA"
-ACCENT = "#5B9BFF"
-SUCCESS = "#61D6A0"
+BACKGROUND = "#F3F5F7"
+SURFACE = "#FFFFFF"
+TEXT = "#1D2733"
+MUTED = "#536171"
+ACCENT = "#1769AA"
+SUCCESS = "#18794E"
+ERROR = "#B42318"
 PRESETS = (
     ("Red", "#FF0000"),
     ("Orange", "#FF8A3D"),
@@ -32,216 +32,161 @@ PRESETS = (
 )
 
 
+def _label_color(hex_color: str) -> str:
+    """Choose readable dark or light text for a colored preset button."""
+    channels = [int(hex_color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+    linear = [
+        value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+        for value in channels
+    ]
+    luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return TEXT if luminance > 0.18 else "#FFFFFF"
+
+
 class KeyboardColorPicker:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("KeyboardSync · Color Picker")
-        self.root.geometry("470x620")
-        self.root.resizable(False, False)
-        self.root.configure(bg=BG)
+        self.root.title("KeyboardSync - Color Picker")
+        self.root.geometry("390x490")
+        self.root.minsize(360, 450)
+        self.root.configure(bg=BACKGROUND)
 
         self.font_body = tkfont.Font(root=root, family="Segoe UI", size=10)
-        self.font_brand = tkfont.Font(
-            root=root, family="Segoe UI", size=9, weight="bold"
-        )
         self.font_title = tkfont.Font(
-            root=root, family="Segoe UI", size=22, weight="bold"
+            root=root, family="Segoe UI", size=18, weight="bold"
         )
-        self.font_small_bold = tkfont.Font(
-            root=root, family="Segoe UI", size=9, weight="bold"
+        self.font_note = tkfont.Font(root=root, family="Segoe UI", size=9)
+        self.font_color = tkfont.Font(
+            root=root, family="Consolas", size=13, weight="bold"
         )
-        self.font_swatch = tkfont.Font(root=root, family="Segoe UI", size=9)
-        self.font_hex = tkfont.Font(
-            root=root, family="Consolas", size=15, weight="bold"
-        )
-        self.font_button = tkfont.Font(
-            root=root, family="Segoe UI", size=11, weight="bold"
+        self.font_action = tkfont.Font(
+            root=root, family="Segoe UI", size=10, weight="bold"
         )
 
         self.selected_color = PRESETS[0][1]
-        self.status = tk.StringVar(value="Ready to apply")
-        self.palette_items: list[tuple[tk.Canvas, str]] = []
+        self.status = tk.StringVar(value="Ready")
+        self.palette_items: list[tuple[tk.Button, str]] = []
 
-        content = tk.Frame(root, bg=BG)
-        content.pack(fill="both", expand=True, padx=24, pady=22)
+        content = tk.Frame(root, bg=BACKGROUND)
+        content.pack(fill="both", expand=True, padx=20, pady=18)
 
         tk.Label(
             content,
-            text="KEYBOARDSYNC  /  LEGION C195",
-            bg=BG,
-            fg=ACCENT,
-            font=self.font_brand,
-        ).pack(anchor="w")
-        tk.Label(
-            content,
-            text="Keyboard color",
-            bg=BG,
+            text="Legion keyboard",
+            bg=BACKGROUND,
             fg=TEXT,
             font=self.font_title,
-        ).pack(anchor="w", pady=(5, 0))
+        ).pack(anchor="w")
         tk.Label(
             content,
-            text="Choose a color to apply across all 24 zones.",
-            bg=BG,
+            text="C195  ·  24 zones  ·  Saved profile 5",
+            bg=BACKGROUND,
             fg=MUTED,
-            font=self.font_body,
-        ).pack(anchor="w", pady=(3, 15))
+            font=self.font_note,
+        ).pack(anchor="w", pady=(2, 17))
 
-        profile_badge = tk.Label(
-            content,
-            text="SAVED PROFILE  05",
-            bg="#1B2B44",
-            fg="#BBD7FF",
-            font=self.font_small_bold,
-            padx=10,
-            pady=6,
-        )
-        profile_badge.pack(anchor="w", pady=(0, 20))
-
-        section_heading = tk.Frame(content, bg=BG)
-        section_heading.pack(fill="x", pady=(0, 9))
         tk.Label(
-            section_heading,
-            text="PRESET COLORS",
-            bg=BG,
+            content,
+            text="Quick colors",
+            bg=BACKGROUND,
             fg=TEXT,
-            font=self.font_small_bold,
-        ).pack(side="left")
-        tk.Label(
-            section_heading,
-            text="Click a swatch",
-            bg=BG,
-            fg=MUTED,
-            font=self.font_swatch,
-        ).pack(side="right")
+            font=self.font_action,
+        ).pack(anchor="w", pady=(0, 5))
 
-        palette = tk.Frame(content, bg=BG)
+        palette = tk.Frame(content, bg=BACKGROUND)
         palette.pack(fill="x")
         for index, (name, color) in enumerate(PRESETS):
-            swatch = tk.Canvas(
+            button = tk.Button(
                 palette,
-                width=94,
-                height=72,
-                bg=BG,
-                highlightthickness=0,
+                text=name,
+                command=lambda chosen=color: self.select_color(chosen),
+                bg=color,
+                fg=_label_color(color),
+                activebackground=color,
+                activeforeground=_label_color(color),
+                font=self.font_body,
+                width=8,
+                height=2,
+                relief=tk.SUNKEN if color == self.selected_color else tk.RAISED,
+                bd=2 if color == self.selected_color else 1,
                 cursor="hand2",
             )
-            swatch.grid(row=index // 4, column=index % 4, padx=4, pady=4)
-            swatch.create_rectangle(
-                2,
-                2,
-                92,
-                70,
-                fill=CARD,
-                outline=ACCENT if color == self.selected_color else CARD,
-                width=2 if color == self.selected_color else 1,
-                tags=("tile-border",),
+            button.grid(
+                row=index // 4,
+                column=index % 4,
+                sticky="nsew",
+                padx=4,
+                pady=4,
             )
-            swatch.create_oval(
-                37,
-                10,
-                57,
-                30,
-                fill=color,
-                outline="#FFFFFF" if name == "White" else color,
-                width=1,
-            )
-            swatch.create_text(
-                47,
-                50,
-                text=name,
-                fill=TEXT,
-                font=self.font_swatch,
-            )
-            swatch.bind(
-                "<Button-1>",
-                lambda _event, chosen=color: self.select_color(chosen),
-            )
-            self.palette_items.append((swatch, color))
+            self.palette_items.append((button, color))
+        for column in range(4):
+            palette.columnconfigure(column, weight=1)
 
-        custom_button = tk.Button(
+        tk.Button(
             content,
-            text="＋   Choose a custom color",
+            text="Choose custom color...",
             command=self.choose_custom_color,
-            bg=CARD,
+            bg=SURFACE,
             fg=TEXT,
-            activebackground=CARD_HOVER,
+            activebackground="#E8EDF2",
             activeforeground=TEXT,
             font=self.font_body,
-            relief="flat",
-            bd=0,
-            padx=12,
-            pady=10,
+            relief=tk.RAISED,
+            padx=10,
+            pady=6,
             cursor="hand2",
-        )
-        custom_button.pack(fill="x", pady=(10, 18))
+        ).pack(fill="x", pady=(9, 14))
 
-        selected_card = tk.Frame(
-            content,
-            bg=CARD,
-            padx=14,
-            pady=13,
-            highlightthickness=1,
-            highlightbackground="#26354A",
+        selected = tk.Frame(content, bg=SURFACE, padx=12, pady=10)
+        selected.pack(fill="x")
+        self.preview = tk.Label(
+            selected,
+            bg=self.selected_color,
+            relief=tk.SOLID,
+            bd=1,
+            width=5,
+            height=2,
         )
-        selected_card.pack(fill="x")
-        self.preview = tk.Canvas(
-            selected_card,
-            width=48,
-            height=48,
-            bg=CARD,
-            highlightthickness=0,
-        )
-        self.preview.pack(side="left", padx=(0, 12))
-        self.preview.create_oval(
-            3,
-            3,
-            45,
-            45,
-            fill=self.selected_color,
-            outline="#FFFFFF" if self.selected_color == "#FFFFFF" else self.selected_color,
-            width=1,
-            tags=("preview-swatch",),
-        )
-        preview_text = tk.Frame(selected_card, bg=CARD)
-        preview_text.pack(side="left", fill="y")
+        self.preview.pack(side="left", padx=(0, 11))
+
+        details = tk.Frame(selected, bg=SURFACE)
+        details.pack(side="left", fill="y")
         tk.Label(
-            preview_text,
-            text="SELECTED COLOR",
-            bg=CARD,
+            details,
+            text="Selected color",
+            bg=SURFACE,
             fg=MUTED,
-            font=self.font_small_bold,
+            font=self.font_note,
         ).pack(anchor="w")
         self.color_label = tk.Label(
-            preview_text,
+            details,
             text=self.selected_color,
-            bg=CARD,
+            bg=SURFACE,
             fg=TEXT,
-            font=self.font_hex,
+            font=self.font_color,
         )
-        self.color_label.pack(anchor="w", pady=(4, 0))
+        self.color_label.pack(anchor="w", pady=(2, 0))
 
         tk.Label(
             content,
-            text="Applying updates saved profile 5 and stays saved.",
-            bg=BG,
+            text="Apply writes this color to all 24 zones in profile 5.",
+            bg=BACKGROUND,
             fg=MUTED,
-            font=self.font_swatch,
-        ).pack(anchor="w", pady=(13, 6))
+            font=self.font_note,
+        ).pack(anchor="w", pady=(14, 7))
 
         self.apply_button = tk.Button(
             content,
             text="Apply to keyboard",
             command=self.apply_color,
             bg=ACCENT,
-            fg="#08111F",
-            activebackground="#82B3FF",
-            activeforeground="#08111F",
-            font=self.font_button,
-            relief="flat",
-            bd=0,
-            padx=12,
-            pady=12,
+            fg="#FFFFFF",
+            activebackground="#0F5D9A",
+            activeforeground="#FFFFFF",
+            font=self.font_action,
+            relief=tk.RAISED,
+            padx=10,
+            pady=9,
             cursor="hand2",
         )
         self.apply_button.pack(fill="x")
@@ -249,28 +194,23 @@ class KeyboardColorPicker:
         self.status_label = tk.Label(
             content,
             textvariable=self.status,
-            bg=BG,
+            bg=BACKGROUND,
             fg=MUTED,
-            font=self.font_swatch,
+            font=self.font_note,
         )
-        self.status_label.pack(anchor="w", pady=(10, 0))
+        self.status_label.pack(anchor="w", pady=(9, 0))
 
     def select_color(self, color: str) -> None:
         self.selected_color = color.upper()
-        self.preview.itemconfigure("preview-swatch", fill=self.selected_color)
-        self.preview.itemconfigure(
-            "preview-swatch",
-            outline="#FFFFFF" if self.selected_color == "#FFFFFF" else self.selected_color,
-        )
+        self.preview.configure(bg=self.selected_color)
         self.color_label.configure(text=self.selected_color)
-        for canvas, preset_color in self.palette_items:
+        for button, preset_color in self.palette_items:
             selected = preset_color == self.selected_color
-            canvas.itemconfigure(
-                "tile-border",
-                outline=ACCENT if selected else CARD,
-                width=2 if selected else 1,
+            button.configure(
+                relief=tk.SUNKEN if selected else tk.RAISED,
+                bd=2 if selected else 1,
             )
-        self.status.set("Ready to apply")
+        self.status.set("Ready")
         self.status_label.configure(fg=MUTED)
 
     def choose_custom_color(self) -> None:
@@ -283,8 +223,8 @@ class KeyboardColorPicker:
             self.select_color(color)
 
     def apply_color(self) -> None:
-        self.apply_button.configure(state="disabled", text="Applying…")
-        self.status.set("Sending color to profile 5…")
+        self.apply_button.configure(state="disabled", text="Applying...")
+        self.status.set("Sending color to profile 5...")
         self.status_label.configure(fg=ACCENT)
         self.root.update_idletasks()
 
@@ -303,7 +243,7 @@ class KeyboardColorPicker:
                 backend.send(frame)
         except (OSError, RuntimeError, ValueError) as error:
             self.status.set("Could not send the color")
-            self.status_label.configure(fg="#FF7B86")
+            self.status_label.configure(fg=ERROR)
             messagebox.showerror("KeyboardSync", str(error), parent=self.root)
         else:
             self.status.set(f"Sent {self.selected_color} to profile 5")

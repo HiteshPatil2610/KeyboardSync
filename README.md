@@ -13,6 +13,7 @@ The project includes a modular screen-analysis core, a safe console preview, an 
 - Smooths color changes to reduce flicker.
 - Prints the colors as a dry-run by default.
 - Can send the shared color to the Legion C195 HID interface through either an experimental direct stream or an explicitly confirmed saved-profile update.
+- Includes a separate full-screen dominant-hue preview that does not access the keyboard.
 
 The default `bottom-uniform` policy samples the bottom 10% to 15% of the screen, analyzes that entire band as one region, and repeats the resulting color for all 24 zones. This gives the whole keyboard one shared color that follows the screen's lower edge. The default `average` picker averages the sampled pixels; use `--picker dominant` to select the most frequent 4-bit RGB color bin instead. `bottom-band` remains available for independent colors per zone, and `uniform` samples the full screen as one shared color.
 
@@ -98,6 +99,14 @@ Double-click `Open-KeyboardSync-Color-Picker.bat` to open the lightweight Tkinte
 
 The project environment and HID extra must already be installed. The Apply button updates saved profile 5, so its color is persistent. The app opens the keyboard HID interface only after you press Apply.
 
+## Screen color preview
+
+Double-click `Open-KeyboardSync-Screen-Preview.bat` to open a small always-on-top preview. It samples the complete selected monitor, shrinks it to a 96×54 analysis image, and ranks 10-degree hue bins by saturation-squared times brightness. The winning hue and its neighboring bins are averaged into a representative screen color. Gray and very dark pixels do not vote; if the screen has no clear hue, the preview shows its average color instead. A short color smoother reduces visual jitter.
+
+The overlay window is masked out of its own sample so the displayed swatch cannot feed back into the detected color. The window shows the selected hex color, hue-weight share, and the percentage of sampled pixels that were colorful. It imports no keyboard backend and never sends HID reports or changes a lighting profile. Press **Pause** to hold the current result or **Close** to exit. The default update rate is 8 frames per second.
+
+You can also start it from a terminal with `.venv\Scripts\python.exe -m keyboardsync.preview`. Add `--monitor 2` for another monitor or `--fps 5` for a slower update rate.
+
 For a shared full-screen color instead of sampling only the bottom band:
 
 ```powershell
@@ -122,9 +131,11 @@ src/keyboardsync/
   capture.py       monitor capture
   cli.py           command-line entry point
   gui.py           preset and custom color picker window
+  hue_analysis.py  full-screen weighted dominant-hue analyzer
   models.py        RGB and zone-frame types
   pipeline.py      policy + smoothing orchestration
   policies.py      shared bottom-band and per-cell color policies
+  preview.py       screen-only color preview overlay
   smoothing.py     per-zone exponential smoothing
 docs/
   DEVICE-PROTOCOL.md  clean-room notes and hardware verification status

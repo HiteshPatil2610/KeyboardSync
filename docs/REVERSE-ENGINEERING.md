@@ -37,8 +37,8 @@ References: [Lenovo PSREF](https://psref.lenovo.com/Product/Legion/Legion_Pro_5_
 
 ## Requested color behavior
 
-The user wants the bottom 10–15% of the selected display split into 24 equal-width cells. Each cell is analyzed independently, with its selected color sent to the corresponding keyboard zone so the keyboard visually continues the screen's lower edge. The implementation defaults to a 12.5% band and the most frequent quantized RGB color per cell; both band height and picker (`dominant` or `average`) are configurable.
+The user wants the bottom 10–15% of the selected display divided into 24 equal cells, each analyzed independently and mapped to one keyboard zone. The C195 keyboard exposes a 4×6 zone matrix, so the current policy samples a matching 4×6 grid in row-major order. The band defaults to 12.5%, the average color is the default picker, dominant quantized color is available, and smoothing defaults to 0.15 to reduce rapid changes.
 
 ## Implementation boundary
 
-The frame capture, color policy, zone frame, smoothing, and output interface are separate. The current output is console dry-run only. Do not add HID writes until the exact Windows interface, report format, and ownership behavior have been observed for this device.
+The frame capture, color policy, zone frame, smoothing, and output interface are separate. Output defaults to console dry-run. An explicit opt-in C195 direct-HID backend targets the enumerated Windows interface, but is still unverified on this laptop. It avoids profile-save, profile-switch, and brightness writes; continue to label the hardware path experimental until the visible zone order and stability are confirmed on-device.

@@ -8,7 +8,7 @@ The backend selects Lenovo `VID_048D`, product `PID_C195`, and the HID interface
 
 ## 24-zone layout
 
-The protocol references describe a four-row, six-column keyboard matrix with LED IDs `0x01` through `0x18`. IDs are row-major: `id = row * 6 + column + 1`. KeyboardSync maps the 24 bottom-band screen cells left-to-right onto IDs `1..24` in that order. Confirm orientation on the actual unit before extended use.
+The protocol references describe a four-row, six-column keyboard matrix with LED IDs `0x01` through `0x18`. IDs are row-major: `id = row * 6 + column + 1`. KeyboardSync divides the bottom screen band into a matching 4×6 grid and maps cells by row and column to IDs `1..24`. Confirm orientation on the actual unit before extended use.
 
 ## Direct streaming reports
 

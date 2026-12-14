@@ -18,7 +18,7 @@ class ColorPipeline:
         policy: ColorPolicy,
         output: OutputBackend,
         zone_count: int = 24,
-        smoothing: float = 0.35,
+        smoothing: float = 0.15,
     ) -> None:
         if zone_count < 1:
             raise ValueError("zone_count must be positive")

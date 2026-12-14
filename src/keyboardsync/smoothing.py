@@ -8,7 +8,7 @@ from keyboardsync.models import RGB
 class ExponentialSmoother:
     """Blend new colors with the prior frame using an adjustable alpha."""
 
-    def __init__(self, alpha: float = 0.35) -> None:
+    def __init__(self, alpha: float = 0.15) -> None:
         if not 0.0 <= alpha <= 1.0:
             raise ValueError("alpha must be between 0 and 1")
         self.alpha = alpha

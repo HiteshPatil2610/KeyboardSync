@@ -7,16 +7,16 @@ The repository was empty when development began. The project now includes a modu
 ## What it does today
 
 - Captures one selected monitor.
-- Takes the bottom 12.5% of the screen by default and divides that band into 24 equal-width cells.
-- Analyzes each cell independently and maps the colors left-to-right to 24 logical keyboard zones.
-- Lets you choose the most frequent quantized color in each cell or the cell's average color.
+- Takes the bottom 12.5% of the screen by default and divides the band into a 4×6 grid of 24 equal cells.
+- Analyzes each cell independently and maps it to the corresponding keyboard zone by row and column.
+- Uses each cell's average color by default; you can switch to its most frequent quantized color.
 - Smooths color changes to reduce flicker.
 - Prints the colors as a dry-run by default.
 - Can stream colors to the experimental Legion C195 HID interface when explicitly enabled.
 
-The `bottom-band` policy implements the screen-extension effect. Its band height is configurable between 10% and 15%. The default `dominant` picker chooses the most frequent 4-bit RGB color bin in each cell and averages the original pixels in that bin. Use `--picker average` to average the cell's sampled pixels instead. `uniform` remains available as a full-screen comparison mode.
+The `bottom-band` policy implements the screen-extension effect. Its band height is configurable between 10% and 15%. The default `average` picker averages each cell's sampled pixels. Use `--picker dominant` to choose the most frequent 4-bit RGB color bin in each cell and average the original pixels in that bin. `uniform` remains available as a full-screen comparison mode.
 
-The 24 screen cells map in left-to-right order to C195 zone IDs `1..24`. The keyboard's published zone layout is 4 rows by 6 columns, so the flattened mapping is row-major. This assumes the published zone order matches your keyboard's visible left-to-right orientation; confirm it visually before relying on the mapping.
+For the 24-zone C195 keyboard, the screen cells are sampled as 4 rows by 6 columns and map row-major to zone IDs `1..24`. This matches the published keyboard matrix; confirm its orientation visually on your unit.
 
 ## Setup
 
@@ -45,7 +45,7 @@ keyboardsync --list-monitors
 Capture one frame and print 24 colors from the bottom screen band:
 
 ```powershell
-keyboardsync --mode bottom-band --band-height 0.125 --picker dominant --monitor 1 --frames 1
+keyboardsync --mode bottom-band --band-height 0.125 --picker average --monitor 1 --frames 1
 ```
 
 Inspect the matching keyboard HID interfaces without writing to them:
@@ -63,7 +63,7 @@ keyboardsync --mode bottom-band --monitor 1 --fps 10 --frames 0
 After checking the preview, enable hardware output explicitly:
 
 ```powershell
-keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker dominant --monitor 1 --fps 10 --frames 0
+keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 10 --smoothing 0.15 --frames 0
 ```
 
 The C195 backend reads the active profile, enables direct mode, and streams zone colors. It does not save or switch profiles or change brightness. On normal exit or Ctrl+C it asks the keyboard to leave direct mode. Close Lenovo lighting utilities or other RGB tools if they are already controlling the HID interface.
@@ -74,7 +74,7 @@ Use one shared sampled-average color for every zone:
 keyboardsync --mode uniform --frames 1
 ```
 
-`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing). The dry-run output lists one hex color per logical zone, ordered from left to right.
+`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing); the default is `0.15` to reduce rapid color changes. Dry-run colors are listed in row-major zone order.
 
 ## Hardware status and limitations
 

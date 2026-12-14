@@ -39,8 +39,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--picker",
         choices=("dominant", "average"),
-        default="dominant",
-        help="Choose the most frequent quantized color or the cell average.",
+        default="average",
+        help="Choose the cell average (steadier) or its dominant quantized color.",
     )
     parser.add_argument("--monitor", type=int, default=1)
     parser.add_argument("--zones", type=int, default=24)
@@ -51,7 +51,12 @@ def _parser() -> argparse.ArgumentParser:
         default=1,
         help="Number of frames; 0 runs continuously until Ctrl+C.",
     )
-    parser.add_argument("--smoothing", type=float, default=0.35)
+    parser.add_argument(
+        "--smoothing",
+        type=float,
+        default=0.15,
+        help="Temporal blend alpha; lower values smooth more (default 0.15).",
+    )
     parser.add_argument("--list-monitors", action="store_true")
     parser.add_argument(
         "--list-hid",

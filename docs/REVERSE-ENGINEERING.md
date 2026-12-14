@@ -27,17 +27,18 @@ The checked SyncRGB tree had no root `LICENSE` or `COPYING` file. This project u
 ## Target keyboard evidence
 
 - User-reported target: Windows, Lenovo Legion Pro 5 16AFR10, 24-zone RGB.
-- User-reported HID identifier: `VID_048D&PID_C195`.
-- Lenovo PSREF lists a 24-zone RGB configuration for this model family.
-- A public report for the same model and ID describes a 4-zone keyboard, while other Gen 10 reports associate `048d:c195` with 24-zone keyboards. Therefore the ID alone does not prove keyboard layout or control semantics.
-- On a related Gen 10 Legion Pro 5 using `048d:c195`, a report says standard HID LampArray writes were overridden by firmware, with a separate vendor HID interface implicated as the active control path. This is a lead for investigation, not verified behavior on the user's Windows unit.
-- A community Linux project lists its `048d:c195` 24-zone backend as experimental. It is not evidence of Windows compatibility.
+- User-reported HID identifier: `VID_048D&PID_C195`; their enumeration found the vendor lighting interface at usage page `0xFF89`, usage `0x07`.
+- Lenovo PSREF lists a 24-zone RGB option for this model family. A report for the exact model and C195 ID exists, but that reporter says the factory keyboard lacked RGB and they installed a replacement; it does not validate the user's RGB control protocol.
+- OpenRGB source lists `0xC195` and implements its Gen10 `0xD0` direct-mode and `0xA1` color-update packet format. The cited hardware validation is for related PID `0xC197`, not this C195 keyboard.
+- OpenRGB models C195 as a 4×6 matrix. A separate owner report for a related C195 Legion Pro describes 24 equally thin vertical strips. Treat matrix topology and visible zones as separate concepts; this project follows the user's requested left-to-right strips, with optional reversal.
+- On a related C195 Legion Pro 5, a report says standard HID LampArray writes are accepted but firmware overrides them; the proprietary `0xFF89` interface is identified as the authoritative path. This is not verified on the user's Windows unit.
+- A community Linux project labels its C195 backend experimental. That is not evidence of Windows compatibility.
 
-References: [Lenovo PSREF](https://psref.lenovo.com/Product/Legion/Legion_Pro_5_16AFR10), [16AFR10 device report](https://github.com/4JX/L5P-Keyboard-RGB/issues/239), [Gen 10 device discussion](https://github.com/4JX/L5P-Keyboard-RGB/issues/234), [LampArray behavior report](https://github.com/xz-dev/hid-rgb-ctl/issues/10), [experimental Linux backend](https://github.com/Rainexn0b/keyRGB#backends).
+References: [Lenovo PSREF](https://psref.lenovo.com/Product/Legion/Legion_Pro_5_16AFR10), [exact 16AFR10 C195 report](https://github.com/4JX/L5P-Keyboard-RGB/issues/239), [24-zone C195 observations](https://github.com/4JX/L5P-Keyboard-RGB/issues/234), [OpenRGB direct-mode code](https://github.com/CalcProgrammer1/OpenRGB/blob/8e12f5b645977b1445a01595d0fe9942b04d8e0e/Controllers/LenovoControllers/LenovoUSBController_Gen7_8/LenovoUSBController_Gen7_8.cpp), [LampArray behavior report](https://github.com/xz-dev/hid-rgb-ctl/issues/10), [experimental Linux backend](https://github.com/Rainexn0b/keyRGB#backends).
 
 ## Requested color behavior
 
-The user wants the bottom 10–15% of the selected display divided into 24 equal cells, each analyzed independently and mapped to one keyboard zone. The C195 keyboard exposes a 4×6 zone matrix, so the current policy samples a matching 4×6 grid in row-major order. The band defaults to 12.5%, the average color is the default picker, dominant quantized color is available, and smoothing defaults to 0.15 to reduce rapid changes.
+The user wants the bottom 10–15% of the selected display split into 24 equal-width vertical strips. Each strip is analyzed separately and mapped left-to-right to one keyboard zone. The default band is 12.5%; the picker defaults to average, dominant quantized color remains available, smoothing defaults to 0.35, a three-level RGB deadband suppresses tiny changes, and unchanged frames are not rewritten. `--reverse-zones` flips the mapping if physical ID order runs the opposite way.
 
 ## Implementation boundary
 

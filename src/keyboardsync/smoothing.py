@@ -6,29 +6,49 @@ from keyboardsync.models import RGB
 
 
 class ExponentialSmoother:
-    """Blend new colors with the prior frame using an adjustable alpha."""
+    """Smooth color motion and ignore tiny output changes (RGB deadband)."""
 
-    def __init__(self, alpha: float = 0.15) -> None:
+    def __init__(self, alpha: float = 0.35, deadband: int = 3) -> None:
         if not 0.0 <= alpha <= 1.0:
             raise ValueError("alpha must be between 0 and 1")
+        if not 0 <= deadband <= 255:
+            raise ValueError("deadband must be between 0 and 255")
         self.alpha = alpha
-        self._previous: tuple[RGB, ...] | None = None
+        self.deadband = deadband
+        self._filtered: tuple[tuple[float, float, float], ...] | None = None
+        self._output: tuple[RGB, ...] | None = None
 
     def apply(self, colors: tuple[RGB, ...]) -> tuple[RGB, ...]:
-        if self._previous is None or len(self._previous) != len(colors):
-            self._previous = colors
+        if (
+            self._filtered is None
+            or self._output is None
+            or len(self._filtered) != len(colors)
+        ):
+            self._filtered = tuple(
+                (float(color.red), float(color.green), float(color.blue))
+                for color in colors
+            )
+            self._output = colors
             return colors
 
-        blended = tuple(
-            RGB(
-                self._blend(old.red, new.red),
-                self._blend(old.green, new.green),
-                self._blend(old.blue, new.blue),
+        filtered = tuple(
+            (
+                old[0] + self.alpha * (new.red - old[0]),
+                old[1] + self.alpha * (new.green - old[1]),
+                old[2] + self.alpha * (new.blue - old[2]),
             )
-            for old, new in zip(self._previous, colors, strict=True)
+            for old, new in zip(self._filtered, colors, strict=True)
         )
-        self._previous = blended
-        return blended
+        output: list[RGB] = []
+        for prior, value in zip(self._output, filtered, strict=True):
+            candidate = RGB(round(value[0]), round(value[1]), round(value[2]))
+            delta = max(
+                abs(candidate.red - prior.red),
+                abs(candidate.green - prior.green),
+                abs(candidate.blue - prior.blue),
+            )
+            output.append(prior if delta < self.deadband else candidate)
 
-    def _blend(self, old: int, new: int) -> int:
-        return round(old * (1.0 - self.alpha) + new * self.alpha)
+        self._filtered = filtered
+        self._output = tuple(output)
+        return self._output

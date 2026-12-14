@@ -8,7 +8,7 @@ The backend selects Lenovo `VID_048D`, product `PID_C195`, and the HID interface
 
 ## 24-zone layout
 
-The protocol references describe a four-row, six-column keyboard matrix with LED IDs `0x01` through `0x18`. IDs are row-major: `id = row * 6 + column + 1`. KeyboardSync divides the bottom screen band into a matching 4×6 grid and maps cells by row and column to IDs `1..24`. Confirm orientation on the actual unit before extended use.
+OpenRGB represents the 24 LED IDs `0x01` through `0x18` as a logical four-row, six-column matrix, with `id = row * 6 + column + 1`. That software topology does not prove the physical LEDs form four horizontal bands. A C195 owner on a related Legion 5 Pro model describes 24 equally thin vertical lighting strips. KeyboardSync therefore samples the bottom band as 24 equal-width vertical strips and maps left-to-right to IDs `1..24`, matching the requested behavior. Add `--reverse-zones` if the visible order is mirrored. This physical mapping remains to be confirmed on the user's 16AFR10.
 
 ## Direct streaming reports
 
@@ -27,7 +27,10 @@ The implementation intentionally does not send profile-save (`0xCB`), profile-sw
 
 - [OpenRGB Gen7/8 controller source at commit `8e12f5b`](https://github.com/CalcProgrammer1/OpenRGB/blob/8e12f5b645977b1445a01595d0fe9942b04d8e0e/Controllers/LenovoControllers/LenovoUSBController_Gen7_8/LenovoUSBController_Gen7_8.cpp) includes both Gen10 PIDs `0xC197` and `0xC195`, the Gen10 payload length, direct-mode reports, and `0xA1` LED updates.
 - [OpenRGB's Legion 7 Gen 10 report](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3111) reports direct-mode streaming tested on a related `0xC197` Legion 7 device. It does not establish that the protocol has been verified on this project's `0xC195` Legion Pro 5.
-- [KeyRGB's C195 protocol definitions at commit `105931a`](https://github.com/Rainexn0b/keyRGB/blob/105931af05f1fb259ddd5fd5fcc7750496f24621/keyrgb/core/backends/ite8258_zones_lenovo_legion/protocol.py) identify the C195 interface and 24 sequential zone IDs. Its backend is marked experimental in the [protocol audit](https://github.com/Rainexn0b/keyRGB/blob/105931af05f1fb259ddd5fd5fcc7750496f24621/docs/B-backend-audits/05-ite8258.md); the profile-writing path is not used here.
+- [KeyRGB's C195 protocol definitions at commit `105931a`](https://github.com/Rainexn0b/keyRGB/blob/105931af05f1fb259ddd5fd5fcc7750496f24621/keyrgb/core/backends/ite8258_zones_lenovo_legion/protocol.py) identify the C195 interface and 24 sequential zone IDs, while marking its backend experimental in the [protocol audit](https://github.com/Rainexn0b/keyRGB/blob/105931af05f1fb259ddd5fd5fcc7750496f24621/docs/B-backend-audits/05-ite8258.md).
+- [OpenRGB's 24-zone C195 map](https://github.com/CalcProgrammer1/OpenRGB/blob/8e12f5b645977b1445a01595d0fe9942b04d8e0e/Controllers/LenovoControllers/LenovoUSBController_Gen7_8/RGBController_Lenovo_Gen7_8.cpp) gives IDs `1..24` matrix coordinates R1C1 through R4C6.
+- [A C195 owner report](https://github.com/4JX/L5P-Keyboard-RGB/issues/234) describes 24 equally thin vertical strips on a related Legion 5 Pro. The screen mapping follows that physical description and the user's requested horizontal strip layout, but the exact ID orientation is not validated on the user's keyboard.
+- [A report for the exact 16AFR10 model](https://github.com/4JX/L5P-Keyboard-RGB/issues/239) lists the same `048d:c195` device, but that reporter's original keyboard was not RGB and they had installed a replacement keyboard; it does not establish working RGB protocol behavior for this laptop.
 - [HIDAPI's Python package documentation](https://trezor.github.io/cython-hidapi/api.html) documents interface enumeration, `usage_page`/`usage`, feature report reads and writes, and the `hid.device` API used by the optional backend.
 
 The hardware writer remains experimental. It has not been run against the user's laptop in this development session. Windows driver ownership and the visible LED order need an on-device check. Normal shutdown attempts to disable direct mode, but forced termination can skip cleanup.

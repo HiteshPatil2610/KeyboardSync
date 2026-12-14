@@ -7,8 +7,8 @@ The repository was empty when development began. The project now includes a modu
 ## What it does today
 
 - Captures one selected monitor.
-- Takes the bottom 12.5% of the screen by default and divides the band into a 4×6 grid of 24 equal cells.
-- Analyzes each cell independently and maps it to the corresponding keyboard zone by row and column.
+- Takes the bottom 12.5% of the screen by default and divides the band into 24 equal-width vertical strips.
+- Analyzes each strip independently and maps strips from left to right across the keyboard zones.
 - Uses each cell's average color by default; you can switch to its most frequent quantized color.
 - Smooths color changes to reduce flicker.
 - Prints the colors as a dry-run by default.
@@ -16,7 +16,7 @@ The repository was empty when development began. The project now includes a modu
 
 The `bottom-band` policy implements the screen-extension effect. Its band height is configurable between 10% and 15%. The default `average` picker averages each cell's sampled pixels. Use `--picker dominant` to choose the most frequent 4-bit RGB color bin in each cell and average the original pixels in that bin. `uniform` remains available as a full-screen comparison mode.
 
-For the 24-zone C195 keyboard, the screen cells are sampled as 4 rows by 6 columns and map row-major to zone IDs `1..24`. This matches the published keyboard matrix; confirm its orientation visually on your unit.
+The screen is sampled as 24 vertical strips, left to right, to create the screen-edge extension you described. OpenRGB names the C195 IDs as a logical 4×6 matrix, while a user with a related C195 model reports the physical lighting as 24 thin vertical strips. The physical ID-to-strip order has not been confirmed on your laptop. If colors run backward, add `--reverse-zones`.
 
 ## Setup
 
@@ -54,16 +54,16 @@ Inspect the matching keyboard HID interfaces without writing to them:
 keyboardsync --list-hid
 ```
 
-Run the dry-run continuously at 10 frames per second:
+Run the dry-run continuously at 20 frames per second:
 
 ```powershell
-keyboardsync --mode bottom-band --monitor 1 --fps 10 --frames 0
+keyboardsync --mode bottom-band --monitor 1 --fps 20 --frames 0
 ```
 
 After checking the preview, enable hardware output explicitly:
 
 ```powershell
-keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 10 --smoothing 0.15 --frames 0
+keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.35 --color-deadband 3 --frames 0
 ```
 
 The C195 backend reads the active profile, enables direct mode, and streams zone colors. It does not save or switch profiles or change brightness. On normal exit or Ctrl+C it asks the keyboard to leave direct mode. Close Lenovo lighting utilities or other RGB tools if they are already controlling the HID interface.
@@ -74,11 +74,11 @@ Use one shared sampled-average color for every zone:
 keyboardsync --mode uniform --frames 1
 ```
 
-`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing); the default is `0.15` to reduce rapid color changes. Dry-run colors are listed in row-major zone order.
+`--frames 0` runs until Ctrl+C. `--smoothing` is between `0` (hold the prior color) and `1` (no smoothing); the default is `0.35`. `--color-deadband 3` suppresses tiny per-zone changes, and identical output frames are not sent again. Dry-run colors are listed left to right. Add `--reverse-zones` if the keyboard order is mirrored.
 
 ## Hardware status and limitations
 
-The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB's Gen10 controller code explicitly includes PID `0xC195` and implements direct mode (`0xD0`) plus per-LED updates (`0xA1`). Its related Legion 7 Gen 10 report documents successful direct-mode streaming on PID `0xC197`; that is encouraging protocol evidence, not a test on your C195 keyboard. The KeyRGB project documents C195 as a 4×6/24-zone device with IDs `1..24`. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
+The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB includes `0xC195` in its Gen10 direct-mode (`0xD0`) and LED-update (`0xA1`) implementation. Its published layout is a logical 4×6 matrix; another C195 owner describes 24 physical vertical strips. We sample left to right to match your requested screen effect. The exact physical LED ID order is still unverified on this Windows machine. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
 
 The C195 HID backend is experimental and unverified on this laptop. The project does not auto-detect and start writing: dry-run is the default, and hardware access requires both `--backend legion-c195` and `--confirm-device`. Direct mode is restored on normal shutdown; a forced process termination or system crash can bypass that cleanup. Actual LED order and Windows driver access still need confirmation on the machine.
 

@@ -44,7 +44,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--monitor", type=int, default=1)
     parser.add_argument("--zones", type=int, default=24)
-    parser.add_argument("--fps", type=float, default=10.0)
+    parser.add_argument(
+        "--reverse-zones",
+        action="store_true",
+        help="Reverse the left-to-right screen mapping if the keyboard appears mirrored.",
+    )
+    parser.add_argument("--fps", type=float, default=20.0)
     parser.add_argument(
         "--frames",
         type=int,
@@ -54,8 +59,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--smoothing",
         type=float,
-        default=0.15,
-        help="Temporal blend alpha; lower values smooth more (default 0.15).",
+        default=0.35,
+        help="Temporal blend alpha; lower values smooth more (default 0.35).",
+    )
+    parser.add_argument(
+        "--color-deadband",
+        type=int,
+        default=3,
+        help="Ignore filtered per-zone changes smaller than this RGB level (default 3).",
     )
     parser.add_argument("--list-monitors", action="store_true")
     parser.add_argument(
@@ -103,6 +114,8 @@ def main() -> int:
         parser.error("--frames cannot be negative")
     if not 0.0 <= args.smoothing <= 1.0:
         parser.error("--smoothing must be between 0 and 1")
+    if not 0 <= args.color_deadband <= 255:
+        parser.error("--color-deadband must be between 0 and 255")
 
     period = 1.0 / args.fps
     remaining = args.frames
@@ -115,10 +128,16 @@ def main() -> int:
         )
         with backend:
             pipeline = ColorPipeline(
-                policy=create_policy(args.mode, args.band_height, args.picker),
+                policy=create_policy(
+                    args.mode,
+                    args.band_height,
+                    args.picker,
+                    reverse_zones=args.reverse_zones,
+                ),
                 output=backend,
                 zone_count=args.zones,
                 smoothing=args.smoothing,
+                color_deadband=args.color_deadband,
             )
             with MonitorCapture(args.monitor) as capture:
                 while True:

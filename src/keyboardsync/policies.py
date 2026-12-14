@@ -93,6 +93,42 @@ class BottomBandPolicy:
         return tuple(colors)
 
 
+class BottomBandUniformPolicy:
+    """Average the bottom screen band once and repeat its color for every zone."""
+
+    def __init__(
+        self,
+        band_fraction: float = 0.125,
+        picker: Picker = "average",
+    ) -> None:
+        if not 0.10 <= band_fraction <= 0.15:
+            raise ValueError("band_fraction must be between 0.10 and 0.15")
+        if picker not in ("dominant", "average"):
+            raise ValueError("picker must be 'dominant' or 'average'")
+        self.band_fraction = band_fraction
+        self.picker = picker
+
+    def analyze(self, frame: Image.Image, zone_count: int) -> tuple[RGB, ...]:
+        if zone_count < 1:
+            raise ValueError("zone_count must be positive")
+        width, height = frame.size
+        if width < 1 or height < 1:
+            raise ValueError("The captured screen is too small to analyze")
+
+        band_height = max(1, round(height * self.band_fraction))
+        band = frame.crop((0, height - band_height, width, height))
+        sample_width = 96
+        sample_height = max(
+            16, min(96, round(band.height * sample_width / band.width))
+        )
+        sample = band.convert("RGB").resize(
+            (sample_width, sample_height), Image.Resampling.BOX
+        )
+        picker = _dominant_color if self.picker == "dominant" else _average_color
+        color = picker(sample)
+        return (color,) * zone_count
+
+
 class UniformAveragePolicy:
     """Average a reduced full-screen sample and apply it to every zone."""
 
@@ -116,6 +152,13 @@ def create_policy(
             picker=picker,
             reverse_zones=reverse_zones,
         )
+    if name == "bottom-uniform":
+        return BottomBandUniformPolicy(
+            band_fraction=band_fraction,
+            picker=picker,
+        )
     if name == "uniform":
         return UniformAveragePolicy()
-    raise ValueError("Unknown policy; choose from: bottom-band, uniform")
+    raise ValueError(
+        "Unknown policy; choose from: bottom-band, bottom-uniform, uniform"
+    )

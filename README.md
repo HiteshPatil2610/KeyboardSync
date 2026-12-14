@@ -2,21 +2,21 @@
 
 KeyboardSync is a modular screen-to-keyboard color prototype for Windows. It is being developed for a Lenovo Legion Pro 5 16AFR10 with a 24-zone RGB keyboard (`VID_048D&PID_C195`).
 
-The repository was empty when development began. The project now includes a modular screen-analysis core, a safe console preview, and an experimental direct-HID writer for the C195 device. The writer is opt-in and has not been verified on this exact laptop.
+The project includes a modular screen-analysis core, a safe console preview, an experimental direct-HID writer, and a captured profile-update path for the C195 device. Both hardware outputs are opt-in and have not been verified on this exact laptop.
 
 ## What it does today
 
 - Captures one selected monitor.
-- Takes the bottom 12.5% of the screen by default and divides the band into 24 equal-width vertical strips.
-- Analyzes each strip independently and maps strips from left to right across the keyboard zones.
-- Uses each cell's average color by default; you can switch to its most frequent quantized color.
+- Takes the bottom 12.5% of the screen by default and averages the whole band into one shared color for all 24 keyboard zones.
+- Keeps an optional mode that analyzes 24 equal-width vertical strips independently and maps them from left to right across keyboard zones.
+- Uses the sampled area's average color by default; you can switch to its most frequent quantized color.
 - Smooths color changes to reduce flicker.
 - Prints the colors as a dry-run by default.
-- Can stream colors to the experimental Legion C195 HID interface when explicitly enabled.
+- Can send the shared color to the Legion C195 HID interface through either an experimental direct stream or an explicitly confirmed saved-profile update.
 
-The `bottom-band` policy implements the screen-extension effect. Its band height is configurable between 10% and 15%. The default `average` picker averages each cell's sampled pixels. Use `--picker dominant` to choose the most frequent 4-bit RGB color bin in each cell and average the original pixels in that bin. `uniform` remains available as a full-screen comparison mode.
+The default `bottom-uniform` policy samples the bottom 10% to 15% of the screen, analyzes that entire band as one region, and repeats the resulting color for all 24 zones. This gives the whole keyboard one shared color that follows the screen's lower edge. The default `average` picker averages the sampled pixels; use `--picker dominant` to select the most frequent 4-bit RGB color bin instead. `bottom-band` remains available for independent colors per zone, and `uniform` samples the full screen as one shared color.
 
-The screen is sampled as 24 vertical strips, left to right, to create the screen-edge extension you described. OpenRGB names the C195 IDs as a logical 4×6 matrix, while a user with a related C195 model reports the physical lighting as 24 thin vertical strips. The physical ID-to-strip order has not been confirmed on your laptop. If colors run backward, add `--reverse-zones`.
+In `bottom-band` mode, the bottom band is divided into 24 vertical strips and mapped left to right. A user with a related C195 model reports the physical lighting as 24 thin vertical strips, but the ID order has not been confirmed on your laptop; add `--reverse-zones` if it appears mirrored. `bottom-uniform` sends one color to every zone, so orientation does not matter.
 
 ## Setup
 
@@ -42,7 +42,15 @@ List monitors:
 keyboardsync --list-monitors
 ```
 
-Capture one frame and print 24 colors from the bottom screen band:
+Capture one frame and preview the same bottom-band color for all 24 zones:
+
+```powershell
+keyboardsync --mode bottom-uniform --band-height 0.125 --picker average --monitor 1 --frames 1
+```
+
+The output should show the same RGB value repeated 24 times. Omit `--mode` to use this mode by default.
+
+To preview different colors from each of the 24 screen cells instead:
 
 ```powershell
 keyboardsync --mode bottom-band --band-height 0.125 --picker average --monitor 1 --frames 1
@@ -54,21 +62,31 @@ Inspect the matching keyboard HID interfaces without writing to them:
 keyboardsync --list-hid
 ```
 
-Run the dry-run continuously at 20 frames per second:
+Run the dry-run continuously at 20 frames per second, using one shared bottom-band color:
 
 ```powershell
-keyboardsync --mode bottom-band --monitor 1 --fps 20 --frames 0
+keyboardsync --mode bottom-uniform --monitor 1 --fps 20 --frames 0
 ```
 
-After checking the preview, enable hardware output explicitly:
+After checking the preview, enable the experimental direct-HID output explicitly:
 
 ```powershell
-keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --c195-direct-refresh once --frames 0
+keyboardsync --backend legion-c195 --confirm-device --mode bottom-uniform --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --c195-direct-refresh once --frames 0
 ```
 
 The C195 backend reads the active profile, enables direct mode once, and sends zone colors only when the filtered output changes. The C195 `D0/A1` streaming path remains unverified. `--c195-direct-refresh each-frame` reasserts direct mode before every changed color frame for a controlled comparison; use it only if the one-time mode does not hold. The backend does not save or switch profiles or change brightness, and it asks the keyboard to leave direct mode on normal exit or Ctrl+C.
 
-Use one shared sampled-average color for every zone:
+The captures also show Legion Space updating a static lighting profile with report `0xCB`. The optional `legion-c195-profile` backend uses that captured report format to write one shared color to the 24 zones of a selected profile. This changes the saved profile; it is not a confirmed low-latency streaming API. It is restricted to uniform color modes, requires both confirmation flags and an explicit profile ID, and repeated updates are capped at 2 frames per second. The captures used profile ID `5`; using that ID can replace its saved static-color settings. Start with a one-frame dry-run unless you have decided to overwrite a profile.
+
+If you choose to update a saved profile, the hardware command is:
+
+```powershell
+keyboardsync --backend legion-c195-profile --confirm-device --confirm-profile-write --profile-id 5 --mode bottom-uniform --band-height 0.125 --picker average --monitor 1 --fps 2 --frames 0
+```
+
+`--frames 1` sends one sampled color update and exits. `--frames 0` keeps sampling and may repeatedly change the selected saved profile; stop it with Ctrl+C. The profile-update path has only been matched to your Legion Space capture, not validated as continuous ambient lighting on the laptop.
+
+For a shared full-screen color instead of sampling only the bottom band:
 
 ```powershell
 keyboardsync --mode uniform --frames 1
@@ -80,7 +98,7 @@ keyboardsync --mode uniform --frames 1
 
 The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB's generic controller contains Gen10 `0xD0` and `0xA1` handlers, but its controller UI treats C195 as keyboard-only and does not expose Direct mode for it. Its reported hardware streaming validation is for related PID `0xC197`. The C195 direct stream is therefore still an experiment. Another C195 owner describes 24 physical vertical strips; we sample left to right to match your requested screen effect, but the exact physical LED ID order is still unverified on this Windows machine. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
 
-The C195 HID backend is experimental and unverified on this laptop. The project does not auto-detect and start writing: dry-run is the default, and hardware access requires both `--backend legion-c195` and `--confirm-device`. Direct mode is restored on normal shutdown; a forced process termination or system crash can bypass that cleanup. Actual LED order and Windows driver access still need confirmation on the machine.
+Both C195 hardware paths are experimental and unverified on this laptop. The project does not auto-detect and start writing: dry-run is the default. Direct streaming requires `--backend legion-c195 --confirm-device`; profile updates additionally require `--confirm-profile-write` and `--profile-id`, and persist in the chosen profile. Direct mode is restored on normal shutdown; a forced process termination or system crash can bypass that cleanup. Actual LED behavior and Windows driver access still need on-device confirmation.
 
 No SyncRGB or ASUS driver source was copied into this project. The original repository is used as a behavioral reference only.
 
@@ -88,12 +106,12 @@ No SyncRGB or ASUS driver source was copied into this project. The original repo
 
 ```text
 src/keyboardsync/
-  backend.py       dry-run and experimental C195 HID output
+  backend.py       dry-run and experimental C195 HID outputs
   capture.py       monitor capture
   cli.py           command-line entry point
   models.py        RGB and zone-frame types
   pipeline.py      policy + smoothing orchestration
-  policies.py      bottom-band cell analysis and comparison policy
+  policies.py      shared bottom-band and per-cell color policies
   smoothing.py     per-zone exponential smoothing
 docs/
   DEVICE-PROTOCOL.md  clean-room notes and hardware verification status

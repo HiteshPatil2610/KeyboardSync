@@ -230,3 +230,120 @@ class LegionC195HIDBackend:
                 self._device.close()
             finally:
                 self._closed = True
+
+
+class LegionC195ProfileBackend:
+    """Write one uniform static color through the captured C195 profile report.
+
+    The 0xCB report was observed in Legion Space USB captures. It updates a
+    saved keyboard profile, so constructing this backend requires an explicit
+    profile ID from the caller. This is not a verified high-rate streaming API.
+    """
+
+    VENDOR_ID = LegionC195HIDBackend.VENDOR_ID
+    PRODUCT_ID = LegionC195HIDBackend.PRODUCT_ID
+    USAGE_PAGE = LegionC195HIDBackend.USAGE_PAGE
+    USAGE = LegionC195HIDBackend.USAGE
+    REPORT_ID = 0x07
+    REPORT_SIZE = 960
+    SAVE_PROFILE_GROUP = 0xCB
+    PAYLOAD_SIZE = 0x46
+    ZONE_COUNT = 24
+    # Captured from the user's Legion Space static-color transaction. The
+    # report profile ID, RGB triplet and 24 zone IDs are filled per update.
+    PROFILE_GROUP_HEADER = bytes.fromhex(
+        "01 01 01 06 01 0B 02 00 03 00 04 04 05 02 06 00 01"
+    )
+
+    def __init__(self, *, profile_id: int) -> None:
+        if not 0 <= profile_id <= 0xFF:
+            raise ValueError("profile_id must be between 0 and 255")
+        if sys.platform != "win32":
+            raise RuntimeError("The Legion C195 backend currently supports Windows only")
+        try:
+            import hid
+        except ImportError as error:
+            raise RuntimeError(
+                'HID support is optional; install it with: '
+                'python -m pip install -e "[hid]"'
+            ) from error
+
+        devices = LegionC195HIDBackend.enumerate_interfaces(hid)
+        matching = [
+            item
+            for item in devices
+            if item.get("usage_page") == self.USAGE_PAGE
+            and item.get("usage") == self.USAGE
+        ]
+        if not matching:
+            raise RuntimeError(
+                "No Legion C195 lighting HID interface found "
+                "(expected VID_048D&PID_C195, usage page 0xFF89, usage 0x07). "
+                "Run --list-hid to inspect matching USB interfaces."
+            )
+        if len(matching) != 1:
+            raise RuntimeError(
+                f"Found {len(matching)} matching Legion C195 lighting interfaces; "
+                "refusing to guess which one to open."
+            )
+
+        path = matching[0].get("path")
+        if path is None:
+            raise RuntimeError("The C195 lighting interface did not provide a HID path")
+
+        self.profile_id = profile_id
+        self._device = hid.device()
+        self._closed = False
+        try:
+            self._device.open_path(path)
+        except BaseException:
+            self._close_device()
+            raise
+
+    def __enter__(self) -> LegionC195ProfileBackend:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def send(self, frame: ZoneFrame) -> None:
+        if self._closed:
+            raise RuntimeError("The Legion C195 profile backend is closed")
+        if len(frame.colors) != self.ZONE_COUNT:
+            raise ValueError(
+                f"The C195 keyboard requires {self.ZONE_COUNT} colors per frame"
+            )
+        color = frame.colors[0]
+        if any(item != color for item in frame.colors[1:]):
+            raise ValueError(
+                "The C195 profile backend only supports one shared color across all zones"
+            )
+
+        packet = bytearray(self.REPORT_SIZE)
+        packet[0] = self.REPORT_ID
+        packet[1] = self.SAVE_PROFILE_GROUP
+        packet[2] = self.PAYLOAD_SIZE
+        packet[3] = 0
+        packet[4] = self.profile_id
+        packet[5:22] = self.PROFILE_GROUP_HEADER
+        packet[22:25] = bytes((color.red, color.green, color.blue))
+        packet[25] = self.ZONE_COUNT
+        offset = 26
+        for zone_id in range(1, self.ZONE_COUNT + 1):
+            packet[offset] = zone_id
+            packet[offset + 1] = 0
+            offset += 2
+
+        result = self._device.send_feature_report(packet)
+        if result is not None and int(result) < 0:
+            raise OSError("HIDAPI reported a failed C195 profile write")
+
+    def close(self) -> None:
+        self._close_device()
+
+    def _close_device(self) -> None:
+        if not self._closed:
+            try:
+                self._device.close()
+            finally:
+                self._closed = True

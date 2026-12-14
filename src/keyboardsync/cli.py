@@ -7,7 +7,11 @@ import json
 import sys
 import time
 
-from keyboardsync.backend import ConsoleDryRunBackend, LegionC195HIDBackend
+from keyboardsync.backend import (
+    ConsoleDryRunBackend,
+    LegionC195HIDBackend,
+    LegionC195ProfileBackend,
+)
 from keyboardsync.capture import MonitorCapture
 from keyboardsync.pipeline import ColorPipeline
 from keyboardsync.policies import create_policy
@@ -16,19 +20,49 @@ from keyboardsync.policies import create_policy
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="keyboardsync",
-        description="Map the bottom screen band to keyboard zones.",
+        description="Map the bottom screen band to one shared or per-zone color.",
     )
-    parser.add_argument("--mode", choices=("bottom-band", "uniform"), default="bottom-band")
+    parser.add_argument(
+        "--mode",
+        choices=("bottom-uniform", "bottom-band", "uniform"),
+        default="bottom-uniform",
+        help=(
+            "bottom-uniform shares one sampled bottom-band color across all zones; "
+            "bottom-band analyzes each zone separately; uniform samples the full screen."
+        ),
+    )
     parser.add_argument(
         "--backend",
-        choices=("dry-run", "legion-c195"),
+        choices=("dry-run", "legion-c195", "legion-c195-profile"),
         default="dry-run",
         help="Output target; dry-run is the safe default.",
     )
     parser.add_argument(
         "--confirm-device",
         action="store_true",
-        help="Required acknowledgement before sending colors to the C195 keyboard.",
+        help="Required acknowledgement before sending reports to the C195 keyboard.",
+    )
+    parser.add_argument(
+        "--confirm-profile-write",
+        action="store_true",
+        help=(
+            "Required acknowledgement that legion-c195-profile changes a saved "
+            "lighting profile on the keyboard."
+        ),
+    )
+    parser.add_argument(
+        "--profile-id",
+        type=int,
+        help="Saved profile ID to update (required with legion-c195-profile; capture used 5).",
+    )
+    parser.add_argument(
+        "--c195-direct-refresh",
+        choices=("once", "each-frame"),
+        default="once",
+        help=(
+            "Reassert the unverified C195 direct mode once (default) or "
+            "before each changed frame."
+        ),
     )
     parser.add_argument(
         "--c195-direct-refresh",
@@ -104,15 +138,46 @@ def main() -> int:
             device.pop("path", None)
         print(json.dumps(devices, indent=2))
         return 0
-    if args.backend == "legion-c195" and not args.confirm_device:
+    hardware_backends = ("legion-c195", "legion-c195-profile")
+    if args.backend in hardware_backends and not args.confirm_device:
         parser.error(
-            "--backend legion-c195 sends colors to the keyboard; "
+            f"--backend {args.backend} sends reports to the keyboard; "
             "add --confirm-device to enable hardware output"
         )
-    if args.backend == "dry-run" and args.confirm_device:
-        parser.error("--confirm-device is only valid with --backend legion-c195")
+    if args.backend not in hardware_backends and args.confirm_device:
+        parser.error("--confirm-device is only valid with a Legion C195 backend")
+    if args.backend == "legion-c195-profile" and not args.confirm_profile_write:
+        parser.error(
+            "--backend legion-c195-profile updates a saved lighting profile; "
+            "add --confirm-profile-write to acknowledge that change"
+        )
+    if args.backend != "legion-c195-profile" and args.confirm_profile_write:
+        parser.error(
+            "--confirm-profile-write is only valid with --backend legion-c195-profile"
+        )
+    if args.backend == "legion-c195-profile" and args.profile_id is None:
+        parser.error(
+            "--backend legion-c195-profile requires --profile-id; the capture used 5"
+        )
+    if args.backend != "legion-c195-profile" and args.profile_id is not None:
+        parser.error("--profile-id is only valid with --backend legion-c195-profile")
+    if args.profile_id is not None and not 0 <= args.profile_id <= 255:
+        parser.error("--profile-id must be between 0 and 255")
     if args.backend == "legion-c195" and args.zones != LegionC195HIDBackend.ZONE_COUNT:
         parser.error("--backend legion-c195 requires exactly 24 zones")
+    if (
+        args.backend == "legion-c195-profile"
+        and args.zones != LegionC195ProfileBackend.ZONE_COUNT
+    ):
+        parser.error("--backend legion-c195-profile requires exactly 24 zones")
+    if args.backend == "legion-c195-profile" and args.mode not in (
+        "bottom-uniform",
+        "uniform",
+    ):
+        parser.error(
+            "--backend legion-c195-profile requires a uniform color mode "
+            "(--mode bottom-uniform or --mode uniform)"
+        )
     if args.zones < 1:
         parser.error("--zones must be at least 1")
     if args.fps <= 0:
@@ -121,6 +186,15 @@ def main() -> int:
         parser.error("--band-height must be between 0.10 and 0.15")
     if args.frames < 0:
         parser.error("--frames cannot be negative")
+    if (
+        args.backend == "legion-c195-profile"
+        and args.frames != 1
+        and args.fps > 2.0
+    ):
+        parser.error(
+            "the saved-profile report is unverified for rapid updates; "
+            "use --fps 2 or lower"
+        )
     if not 0.0 <= args.smoothing <= 1.0:
         parser.error("--smoothing must be between 0 and 1")
     if not 0 <= args.color_deadband <= 255:
@@ -130,15 +204,17 @@ def main() -> int:
     remaining = args.frames
 
     try:
-        backend = (
-            ConsoleDryRunBackend()
-            if args.backend == "dry-run"
-            else LegionC195HIDBackend(
+        if args.backend == "dry-run":
+            backend = ConsoleDryRunBackend()
+        elif args.backend == "legion-c195":
+            backend = LegionC195HIDBackend(
                 reassert_direct_mode_each_frame=(
                     args.c195_direct_refresh == "each-frame"
                 )
             )
-        )
+        else:
+            assert args.profile_id is not None
+            backend = LegionC195ProfileBackend(profile_id=args.profile_id)
         with backend:
             pipeline = ColorPipeline(
                 policy=create_policy(

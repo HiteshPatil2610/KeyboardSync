@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import tkinter as tk
 from tkinter import colorchooser, messagebox
+from tkinter import font as tkfont
 
 from keyboardsync.backend import LegionC195ProfileBackend
 from keyboardsync.models import RGB, ZoneFrame
@@ -38,7 +39,24 @@ class KeyboardColorPicker:
         self.root.geometry("470x620")
         self.root.resizable(False, False)
         self.root.configure(bg=BG)
-        self.root.option_add("*Font", "Segoe UI 10")
+
+        self.font_body = tkfont.Font(root=root, family="Segoe UI", size=10)
+        self.font_brand = tkfont.Font(
+            root=root, family="Segoe UI", size=9, weight="bold"
+        )
+        self.font_title = tkfont.Font(
+            root=root, family="Segoe UI", size=22, weight="bold"
+        )
+        self.font_small_bold = tkfont.Font(
+            root=root, family="Segoe UI", size=9, weight="bold"
+        )
+        self.font_swatch = tkfont.Font(root=root, family="Segoe UI", size=9)
+        self.font_hex = tkfont.Font(
+            root=root, family="Consolas", size=15, weight="bold"
+        )
+        self.font_button = tkfont.Font(
+            root=root, family="Segoe UI", size=11, weight="bold"
+        )
 
         self.selected_color = PRESETS[0][1]
         self.status = tk.StringVar(value="Ready to apply")
@@ -52,20 +70,21 @@ class KeyboardColorPicker:
             text="KEYBOARDSYNC  /  LEGION C195",
             bg=BG,
             fg=ACCENT,
-            font=("Segoe UI", 9, "bold"),
+            font=self.font_brand,
         ).pack(anchor="w")
         tk.Label(
             content,
             text="Keyboard color",
             bg=BG,
             fg=TEXT,
-            font=("Segoe UI", 22, "bold"),
+            font=self.font_title,
         ).pack(anchor="w", pady=(5, 0))
         tk.Label(
             content,
             text="Choose a color to apply across all 24 zones.",
             bg=BG,
             fg=MUTED,
+            font=self.font_body,
         ).pack(anchor="w", pady=(3, 15))
 
         profile_badge = tk.Label(
@@ -73,7 +92,7 @@ class KeyboardColorPicker:
             text="SAVED PROFILE  05",
             bg="#1B2B44",
             fg="#BBD7FF",
-            font=("Segoe UI", 8, "bold"),
+            font=self.font_small_bold,
             padx=10,
             pady=6,
         )
@@ -86,14 +105,14 @@ class KeyboardColorPicker:
             text="PRESET COLORS",
             bg=BG,
             fg=TEXT,
-            font=("Segoe UI", 9, "bold"),
+            font=self.font_small_bold,
         ).pack(side="left")
         tk.Label(
             section_heading,
             text="Click a swatch",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=self.font_swatch,
         ).pack(side="right")
 
         palette = tk.Frame(content, bg=BG)
@@ -132,7 +151,7 @@ class KeyboardColorPicker:
                 50,
                 text=name,
                 fill=TEXT,
-                font=("Segoe UI", 9),
+                font=self.font_swatch,
             )
             swatch.bind(
                 "<Button-1>",
@@ -148,6 +167,7 @@ class KeyboardColorPicker:
             fg=TEXT,
             activebackground=CARD_HOVER,
             activeforeground=TEXT,
+            font=self.font_body,
             relief="flat",
             bd=0,
             padx=12,
@@ -190,14 +210,14 @@ class KeyboardColorPicker:
             text="SELECTED COLOR",
             bg=CARD,
             fg=MUTED,
-            font=("Segoe UI", 8, "bold"),
+            font=self.font_small_bold,
         ).pack(anchor="w")
         self.color_label = tk.Label(
             preview_text,
             text=self.selected_color,
             bg=CARD,
             fg=TEXT,
-            font=("Consolas", 15, "bold"),
+            font=self.font_hex,
         )
         self.color_label.pack(anchor="w", pady=(4, 0))
 
@@ -206,7 +226,7 @@ class KeyboardColorPicker:
             text="Applying updates saved profile 5 and stays saved.",
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=self.font_swatch,
         ).pack(anchor="w", pady=(13, 6))
 
         self.apply_button = tk.Button(
@@ -217,12 +237,12 @@ class KeyboardColorPicker:
             fg="#08111F",
             activebackground="#82B3FF",
             activeforeground="#08111F",
+            font=self.font_button,
             relief="flat",
             bd=0,
             padx=12,
             pady=12,
             cursor="hand2",
-            font=("Segoe UI", 11, "bold"),
         )
         self.apply_button.pack(fill="x")
 
@@ -231,7 +251,7 @@ class KeyboardColorPicker:
             textvariable=self.status,
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=self.font_swatch,
         )
         self.status_label.pack(anchor="w", pady=(10, 0))
 

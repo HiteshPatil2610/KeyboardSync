@@ -22,7 +22,7 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         self.assertGreater(result.histogram_share, 0.6)
 
     def test_neutral_background_does_not_outvote_a_clear_hue(self) -> None:
-        image = Image.new("RGB", (200, 100), "white")
+        image = Image.new("RGB", (200, 100), (128, 128, 128))
         ImageDraw.Draw(image).rectangle((0, 0, 59, 99), fill="green")
 
         result = self.analyzer.analyze(image)
@@ -30,6 +30,27 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         self.assertIsNotNone(result.hue_degrees)
         self.assertTrue(95 <= result.hue_degrees <= 145)
         self.assertLess(result.chromatic_coverage, 0.4)
+
+    def test_white_is_selected_for_a_bright_neutral_screen(self) -> None:
+        image = Image.new("RGB", (180, 100), "white")
+
+        result = self.analyzer.analyze(image)
+
+        self.assertEqual(result.kind, "white")
+        self.assertIsNone(result.hue_degrees)
+        self.assertEqual(result.color.hex, "#FFFFFF")
+        self.assertEqual(result.histogram_share, 1.0)
+        self.assertEqual(result.white_coverage, 1.0)
+
+    def test_white_wins_when_its_bright_area_is_larger(self) -> None:
+        image = Image.new("RGB", (100, 100), "white")
+        ImageDraw.Draw(image).rectangle((0, 0, 39, 99), fill="blue")
+
+        result = self.analyzer.analyze(image)
+
+        self.assertEqual(result.kind, "white")
+        self.assertGreater(result.color.red, 240)
+        self.assertGreater(result.white_coverage, 0.5)
 
     def test_overlay_rectangle_is_ignored(self) -> None:
         image = Image.new("RGB", (100, 100), "red")
@@ -49,6 +70,8 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         self.assertEqual(result.color.hex, "#808080")
         self.assertEqual(result.histogram_share, 0.0)
         self.assertEqual(result.chromatic_coverage, 0.0)
+        self.assertEqual(result.white_coverage, 0.0)
+        self.assertEqual(result.kind, "average")
 
 
 if __name__ == "__main__":

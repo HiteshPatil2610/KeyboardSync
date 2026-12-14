@@ -251,16 +251,20 @@ class ScreenColorPreview:
         color = result.color
         self.color_swatch.configure(bg=color.hex)
         self.hex_label.configure(text=color.hex)
-        if result.hue_degrees is None:
+        if result.kind == "white":
+            self.hue_label.configure(text="Dominant color: White")
+        elif result.kind == "average":
             self.hue_label.configure(text="Neutral screen · using average")
         else:
+            assert result.hue_degrees is not None
             self.hue_label.configure(
                 text=f"Dominant hue: {_hue_name(result.hue_degrees)}"
             )
         self.details_label.configure(
             text=(
-                f"Hue weight: {result.histogram_share:.0%}  ·  "
-                f"colored screen area: {result.chromatic_coverage:.0%}"
+                f"Weight: {result.histogram_share:.0%}  ·  "
+                f"Color: {result.chromatic_coverage:.0%}  ·  "
+                f"White: {result.white_coverage:.0%}"
             )
         )
         self.status.set(

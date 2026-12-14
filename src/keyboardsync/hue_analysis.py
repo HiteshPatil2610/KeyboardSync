@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import struct
+from typing import Literal
 
 from PIL import Image
 
@@ -19,15 +20,19 @@ class HueAnalysis:
     hue_degrees: int | None
     histogram_share: float
     chromatic_coverage: float
+    white_coverage: float
+    kind: Literal["hue", "white", "average"]
 
 
 class DominantHueAnalyzer:
-    """Select the strongest saturated hue cluster from a reduced screen image.
+    """Select the strongest hue cluster or bright neutral from a screen image.
 
     Each sample's histogram weight is saturation squared times brightness. This
     lets vivid, visible colors contribute more than gray, black, or dim pixels.
-    The winning bin includes its two neighboring bins to avoid hue-bin edge
-    flicker. An optional rectangle excludes the on-screen preview window.
+    Near-white pixels get their own bright-neutral bin so white can be selected
+    without treating ordinary gray or black as a hue. The winning hue bin
+    includes its neighbors to avoid hue-bin edge flicker. An optional rectangle
+    excludes the on-screen preview window.
     """
 
     def __init__(
@@ -79,8 +84,11 @@ class DominantHueAnalyzer:
         )
         histogram = [0] * self.hue_bin_count
         selected_pixels: list[tuple[int, RGB, int, int]] = []
+        white_pixels: list[tuple[RGB, int]] = []
+        white_weight = 0
         visible_count = 0
         chromatic_count = 0
+        white_count = 0
         total_red = total_green = total_blue = 0
 
         rgb_pixels = struct.iter_unpack("BBB", rgb_data)
@@ -101,7 +109,15 @@ class DominantHueAnalyzer:
             total_green += green
             total_blue += blue
             hue, saturation, value = hsv
-            if saturation < self.min_saturation or value < self.min_value:
+            if value < self.min_value:
+                continue
+            if saturation <= 16 and value >= 200:
+                weight = 255 * 255 * value
+                white_weight += weight
+                white_pixels.append((RGB(red, green, blue), weight))
+                white_count += 1
+                continue
+            if saturation < self.min_saturation:
                 continue
 
             bin_index = min(
@@ -119,7 +135,9 @@ class DominantHueAnalyzer:
             raise ValueError("the excluded area covers the whole screen sample")
 
         coverage = chromatic_count / visible_count
-        if not selected_pixels:
+        white_coverage = white_count / visible_count
+        total_weight = sum(histogram) + white_weight
+        if total_weight == 0:
             return HueAnalysis(
                 color=RGB(
                     round(total_red / visible_count),
@@ -129,6 +147,8 @@ class DominantHueAnalyzer:
                 hue_degrees=None,
                 histogram_share=0.0,
                 chromatic_coverage=coverage,
+                white_coverage=white_coverage,
+                kind="average",
             )
 
         neighborhood = 1
@@ -140,6 +160,23 @@ class DominantHueAnalyzer:
             for bin_index in range(self.hue_bin_count)
         ]
         winner = max(range(self.hue_bin_count), key=scores.__getitem__)
+        if white_weight >= scores[winner]:
+            red = sum(pixel.red * weight for pixel, weight in white_pixels)
+            green = sum(pixel.green * weight for pixel, weight in white_pixels)
+            blue = sum(pixel.blue * weight for pixel, weight in white_pixels)
+            return HueAnalysis(
+                color=RGB(
+                    round(red / white_weight),
+                    round(green / white_weight),
+                    round(blue / white_weight),
+                ),
+                hue_degrees=None,
+                histogram_share=white_weight / total_weight,
+                chromatic_coverage=coverage,
+                white_coverage=white_coverage,
+                kind="white",
+            )
+
         contributors = [
             pixel
             for pixel in selected_pixels
@@ -170,8 +207,10 @@ class DominantHueAnalyzer:
                 round(blue / cluster_weight),
             ),
             hue_degrees=hue_degrees,
-            histogram_share=cluster_weight / sum(histogram),
+            histogram_share=cluster_weight / total_weight,
             chromatic_coverage=coverage,
+            white_coverage=white_coverage,
+            kind="hue",
         )
 
     @staticmethod

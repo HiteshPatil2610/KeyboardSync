@@ -11,8 +11,6 @@ from tkinter import font as tkfont
 
 from keyboardsync.capture import MonitorCapture
 from keyboardsync.hue_analysis import DominantHueAnalyzer, HueAnalysis
-from keyboardsync.models import RGB
-from keyboardsync.smoothing import ExponentialSmoother
 
 
 BACKGROUND = "#101820"
@@ -81,7 +79,7 @@ class ScreenColorPreview:
         self.monitor_index = monitor_index
         self.interval_ms = max(100, round(1000 / fps))
         self.analyzer = DominantHueAnalyzer()
-        self.smoother = ExponentialSmoother(alpha=0.4, deadband=1)
+        self.frame_count = 0
         self.paused = False
         self.closed = False
 
@@ -173,7 +171,7 @@ class ScreenColorPreview:
             font=self.font_note,
         )
         self.details_label.pack(anchor="w", pady=(9, 3))
-        self.status = tk.StringVar(value="Live analysis · keyboard output disabled")
+        self.status = tk.StringVar(value="Starting screen analysis...")
         self.status_label = tk.Label(
             content,
             textvariable=self.status,
@@ -235,19 +233,22 @@ class ScreenColorPreview:
     def _update_preview(self) -> None:
         if self.closed:
             return
-        if not self.paused:
-            try:
+        try:
+            if not self.paused:
                 image = self.capture.grab()
                 result = self.analyzer.analyze(image, self._overlay_rect())
+                self.frame_count += 1
                 self._show_result(result)
-            except (OSError, RuntimeError, ValueError) as error:
-                self.status.set(f"Screen capture error: {error}")
-                self.status_label.configure(fg=ERROR)
-        if not self.closed:
-            self.root.after(self.interval_ms, self._update_preview)
+        except Exception as error:
+            self.status.set(f"Preview error: {type(error).__name__}: {error}")
+            self.status_label.configure(fg=ERROR)
+            print(f"keyboardsync-preview: {error}", file=sys.stderr)
+        finally:
+            if not self.closed:
+                self.root.after(self.interval_ms, self._update_preview)
 
     def _show_result(self, result: HueAnalysis) -> None:
-        color = self.smoother.apply((result.color,))[0]
+        color = result.color
         self.color_swatch.configure(bg=color.hex)
         self.hex_label.configure(text=color.hex)
         if result.hue_degrees is None:
@@ -262,7 +263,9 @@ class ScreenColorPreview:
                 f"colored screen area: {result.chromatic_coverage:.0%}"
             )
         )
-        self.status.set("Live analysis · keyboard output disabled")
+        self.status.set(
+            f"Live · frame {self.frame_count} · keyboard output disabled"
+        )
         self.status_label.configure(fg=MUTED)
 
     def toggle_pause(self) -> None:

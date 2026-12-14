@@ -65,15 +65,6 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
-        "--c195-direct-refresh",
-        choices=("once", "each-frame"),
-        default="once",
-        help=(
-            "Reassert the unverified C195 direct mode once (default) or "
-            "before each changed frame."
-        ),
-    )
-    parser.add_argument(
         "--band-height",
         type=float,
         default=0.125,

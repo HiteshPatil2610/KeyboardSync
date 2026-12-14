@@ -49,7 +49,7 @@ class LegionC195HIDBackend:
     SET_DIRECT_MODE = 0xD0
     ZONE_COUNT = 24
 
-    def __init__(self) -> None:
+    def __init__(self, *, reassert_direct_mode_each_frame: bool = False) -> None:
         if sys.platform != "win32":
             raise RuntimeError("The Legion C195 backend currently supports Windows only")
         try:
@@ -87,6 +87,7 @@ class LegionC195HIDBackend:
         self._closed = False
         self._direct_mode_may_be_active = False
         self._active_profile: int | None = None
+        self._reassert_direct_mode_each_frame = reassert_direct_mode_each_frame
         try:
             self._device.open_path(path)
             self._active_profile = self._read_active_profile()
@@ -152,9 +153,11 @@ class LegionC195HIDBackend:
                 f"The C195 keyboard requires {self.ZONE_COUNT} colors per frame"
             )
 
-        # Gen10 firmware may stop accepting streamed colors unless direct mode
-        # is reasserted. This is cheap compared with a 960-byte HID report.
-        self._set_direct_mode(enabled=True)
+        # The D0/A1 streaming path is not validated for C195. Keep the default
+        # experiment to one D0 at startup; reassert only when explicitly asked
+        # for a protocol comparison.
+        if self._reassert_direct_mode_each_frame:
+            self._set_direct_mode(enabled=True)
         packet = bytearray(self.REPORT_SIZE)
         packet[0] = self.REPORT_ID
         packet[1] = self.DIRECT_UPDATE

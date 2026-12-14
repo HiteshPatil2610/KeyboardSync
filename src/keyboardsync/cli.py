@@ -31,6 +31,15 @@ def _parser() -> argparse.ArgumentParser:
         help="Required acknowledgement before sending colors to the C195 keyboard.",
     )
     parser.add_argument(
+        "--c195-direct-refresh",
+        choices=("once", "each-frame"),
+        default="once",
+        help=(
+            "Reassert the unverified C195 direct mode once (default) or "
+            "before each changed frame."
+        ),
+    )
+    parser.add_argument(
         "--band-height",
         type=float,
         default=0.125,
@@ -124,7 +133,11 @@ def main() -> int:
         backend = (
             ConsoleDryRunBackend()
             if args.backend == "dry-run"
-            else LegionC195HIDBackend()
+            else LegionC195HIDBackend(
+                reassert_direct_mode_each_frame=(
+                    args.c195_direct_refresh == "each-frame"
+                )
+            )
         )
         with backend:
             pipeline = ColorPipeline(

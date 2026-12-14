@@ -63,10 +63,10 @@ keyboardsync --mode bottom-band --monitor 1 --fps 20 --frames 0
 After checking the preview, enable hardware output explicitly:
 
 ```powershell
-keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --frames 0
+keyboardsync --backend legion-c195 --confirm-device --mode bottom-band --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --c195-direct-refresh once --frames 0
 ```
 
-The C195 backend reads the active profile, enables direct mode, and streams zone colors. It does not save or switch profiles or change brightness. On normal exit or Ctrl+C it asks the keyboard to leave direct mode. Close Lenovo lighting utilities or other RGB tools if they are already controlling the HID interface.
+The C195 backend reads the active profile, enables direct mode once, and sends zone colors only when the filtered output changes. The C195 `D0/A1` streaming path remains unverified. `--c195-direct-refresh each-frame` reasserts direct mode before every changed color frame for a controlled comparison; use it only if the one-time mode does not hold. The backend does not save or switch profiles or change brightness, and it asks the keyboard to leave direct mode on normal exit or Ctrl+C.
 
 Use one shared sampled-average color for every zone:
 
@@ -78,7 +78,7 @@ keyboardsync --mode uniform --frames 1
 
 ## Hardware status and limitations
 
-The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB includes `0xC195` in its Gen10 direct-mode (`0xD0`) and LED-update (`0xA1`) implementation. Its published layout is a logical 4×6 matrix; another C195 owner describes 24 physical vertical strips. We sample left to right to match your requested screen effect. The exact physical LED ID order is still unverified on this Windows machine. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
+The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB's generic controller contains Gen10 `0xD0` and `0xA1` handlers, but its controller UI treats C195 as keyboard-only and does not expose Direct mode for it. Its reported hardware streaming validation is for related PID `0xC197`. The C195 direct stream is therefore still an experiment. Another C195 owner describes 24 physical vertical strips; we sample left to right to match your requested screen effect, but the exact physical LED ID order is still unverified on this Windows machine. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
 
 The C195 HID backend is experimental and unverified on this laptop. The project does not auto-detect and start writing: dry-run is the default, and hardware access requires both `--backend legion-c195` and `--confirm-device`. Direct mode is restored on normal shutdown; a forced process termination or system crash can bypass that cleanup. Actual LED order and Windows driver access still need confirmation on the machine.
 

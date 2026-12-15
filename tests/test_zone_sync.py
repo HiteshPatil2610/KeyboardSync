@@ -87,9 +87,41 @@ class ZoneSyncTests(unittest.TestCase):
         image.paste((0, 0, 75), (0, 0, SIZE[0], 1))
         self.assertEqual(ZoneSync().analyze(image), (RGB(0, 0, 255),) * 24)
 
+    def test_first_zone_isolation(self):
+        picker = ZonePicker.__new__(ZonePicker)
+        picker.screen = picker.timer = picker.effect = None
+        picker.device = Mock()
+        picker.refresh = Mock()
+        picker.layout = [None] * 24
+        picker.history = []
+        picker.selected = {2}
+        picker.test_first_zone()
+        picker.device.apply_zones.assert_called_once_with(
+            (RGB(255, 0, 0),) + (RGB(0, 0, 0),) * 23
+        )
+        self.assertIsNone(picker.timer)
+        self.assertFalse(picker.selected)
+
+    def test_grouped_lamps_hold_identical_color_during_transitions(self):
+        for count in (12, 8, 6):
+            sync = ZoneSync(count)
+            size = 24 // count
+            image = Image.new("RGB", SIZE)
+            for i in range(24):
+                image.paste((255, i*9, 0), (i*CELL, 0, (i+1)*CELL, CELL))
+            for sample in (image, image.transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+                           Image.new("RGB", SIZE)):
+                colors = sync.analyze(sample)
+                self.assertEqual(len(colors), 24)
+                for i in range(0, 24, size):
+                    self.assertEqual(len(set(colors[i:i+size])), 1)
+            sync.set_strips(24)
+            self.assertEqual(len(set(sync.analyze(image))), 24)
+
     @patch("keyboardsync.zone_picker.ZoneSync")
     def test_stop_while_hidden_closes_capture_and_device(self, source):
         p = ZonePicker.__new__(ZonePicker)
+        p.strips = 12
         p.root = Mock()
         p.root.winfo_viewable.return_value = False
         p.refresh = Mock()

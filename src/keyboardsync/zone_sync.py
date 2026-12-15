@@ -13,6 +13,7 @@ from keyboardsync.smoothing import ExponentialSmoother
 CELL = 12
 SIZE = (COUNT * CELL, CELL)
 WHITE = RGB(255, 255, 255)
+STRIP_COUNTS = (24, 12, 8, 6)
 
 
 def full_color(color: RGB, fallback: RGB = WHITE) -> RGB:
@@ -29,13 +30,22 @@ def bottom_band(monitor):
 
 
 class ZoneSync:
-    def __init__(self):
-        self.analyzer = DominantHueAnalyzer(sample_size=(CELL, CELL))
-        self.smoother = ExponentialSmoother(alpha=0.2, deadband=3)
-        self.previous = (WHITE,) * COUNT
+    def __init__(self, strips=COUNT):
+        self.set_strips(strips)
         self.capture = None
         self.picture = PictureBounds()
         self.framing = "Auto"
+
+    def set_strips(self, strips):
+        if strips not in STRIP_COUNTS:
+            raise ValueError("Unsupported strip count")
+        # One vote and one smoothing history per physical group. Expand only
+        # after filtering so even fades and black holds stay identical.
+        self.group_size = COUNT // strips
+        self.width = CELL * self.group_size
+        self.analyzer = DominantHueAnalyzer(sample_size=(self.width, 1))
+        self.smoother = ExponentialSmoother(alpha=0.2, deadband=3)
+        self.previous = (WHITE,) * strips
 
     def start(self):
         monitor = MonitorCapture.list_monitors()[1]
@@ -87,7 +97,7 @@ class ZoneSync:
         # horizontal row and produces exactly one RGB for its entire lamp.
         row = image.resize((image.width, 1), Image.Resampling.BOX)
         for i, previous in enumerate(self.previous):
-            cell = row.crop((i * CELL, 0, (i + 1) * CELL, 1))
+            cell = row.crop((i * self.width, 0, (i + 1) * self.width, 1))
             color = self.analyzer.analyze(cell).color
             black.append(color == RGB(0, 0, 0))
             targets.append(full_color(color, previous))
@@ -97,4 +107,4 @@ class ZoneSync:
             self.previous[i] if black[i] else full_color(color)
             for i, color in enumerate(filtered)
         )
-        return self.previous
+        return tuple(color for color in self.previous for _ in range(self.group_size))

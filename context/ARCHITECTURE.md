@@ -38,6 +38,8 @@ Windows launchers use pythonw. `tray.py` runs pystray on a separate thread and d
 
 ## Zone Picker screen sync
 
+Zone Picker defaults to 12 independent screen strips across 24 lamps. Each strip has a single color history, expanded after smoothing to 1, 2, 3 or 4 identical adjacent outputs. The C195 reports 24 increasing X coordinates and one shared Y coordinate. This does not establish which keys each light illuminates.
+
 `zone_sync.py` captures monitor 1 at 288×180. `framing.py` checks opposite edges for dark bars every sixth frame. After the initial estimate it requires two matching observations to switch. The bottom eighth of the picture is inset by 2% of picture height above detected horizontal bars. Each of 24 strips is averaged vertically before the hue vote, producing one RGB per lamp. RGB normalization around smoothing keeps every peak at 255. Black holds the last output or white at startup. The picker targets 30 Hz, skips identical writes and uses the same readback and release path as the animated presets. Freeze closes capture while holding the last layout.
 
 ## Manual zone output

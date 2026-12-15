@@ -13,7 +13,7 @@ from keyboardsync.lamp_array import LegionC195LampArray
 from keyboardsync.models import RGB
 from keyboardsync.patterns import ANIMATED, STATIC, pattern
 from keyboardsync.tray import run_window
-from keyboardsync.zone_sync import ZoneSync
+from keyboardsync.zone_sync import STRIP_COUNTS, ZoneSync
 
 BG = "#101820"
 PANEL = "#233342"
@@ -69,6 +69,17 @@ class ZonePicker:
         self.sync_button = button(sync, "Start screen sync", self.toggle_screen, ACCENT, BG)
         self.framing = tk.Label(sync, font=self.body, fg=MUTED, bg=BG)
         self.framing.pack(side="left", padx=6)
+        grouping = row(8)
+        tk.Label(grouping, text="Screen strips", font=self.bold, fg=INK, bg=BG).pack(side="left", padx=6)
+        self.strips = 12
+        self.strip_buttons = {
+            n: button(grouping, str(n), lambda count=n: self.set_strips(count))
+            for n in STRIP_COUNTS
+        }
+        self.group_label = tk.Label(grouping, font=self.body, fg=MUTED, bg=BG)
+        self.group_label.pack(side="left", padx=6)
+        button(grouping, "Test zone 1", self.test_first_zone, side="right")
+        self.set_strips(self.strips)
         effects = row(12)
         self.presets = {}
         for name in (*ANIMATED, *STATIC):
@@ -145,6 +156,32 @@ class ZonePicker:
             self.effect = None
             self.refresh("Pattern frozen. Edit this frame or choose another preset.")
 
+    def test_first_zone(self):
+        self.freeze()
+        colors = (RGB(255, 0, 0),) + (RGB(0, 0, 0),) * (COUNT - 1)
+        try:
+            if self.device is None:
+                self.device = LegionC195LampArray()
+            self.device.apply_zones(colors)
+        except Exception as error:
+            if self.release():
+                self.refresh(f"Zone test failed · {error}", True)
+            return
+        self.history.append(self.layout.copy())
+        self.selected.clear()
+        self.layout = list(colors)
+        self.refresh("Only zone 1 is red. Start screen sync to resume or Release keyboard to exit.")
+
+    def set_strips(self, count):
+        self.strips = count
+        if self.screen:
+            self.screen.set_strips(count)
+        for n, widget in self.strip_buttons.items():
+            widget.configure(bg=ACCENT if n == count else PANEL, fg=BG if n == count else INK)
+        group = COUNT // count
+        self.group_label.configure(text="Independent lights" if group == 1 else
+                                   f"One color per {group} neighboring lights")
+
     def toggle_screen(self):
         if self.screen:
             self.release()
@@ -158,7 +195,7 @@ class ZonePicker:
         self.seed = random.randrange(2**32)
         try:
             if name == "Screen sync":
-                self.screen = ZoneSync()
+                self.screen = ZoneSync(self.strips)
                 self.screen.start()
                 colors = self.screen.sample(self.root)
             else:

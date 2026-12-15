@@ -13,7 +13,7 @@ from keyboardsync.lamp_array import LegionC195LampArray
 from keyboardsync.models import RGB
 from keyboardsync.patterns import ANIMATED, STATIC, pattern
 from keyboardsync.tray import run_window
-from keyboardsync.zone_sync import STRIP_COUNTS, ZoneSync
+from keyboardsync.zone_sync import BAND_FRACTION, STRIP_COUNTS, ZoneSync
 
 BG = "#101820"
 PANEL = "#233342"
@@ -124,7 +124,9 @@ class ZonePicker:
 
     def refresh(self, message=None, error=False):
         mode = self.screen.framing if self.screen else "Auto"
-        self.framing.configure(text=f"{mode}   ·   Bottom 12.5%   ·   24 zones   ·   Max brightness")
+        self.framing.configure(
+            text=f"{mode}   ·   Bottom {BAND_FRACTION:.0%}   ·   24 zones   ·   Max brightness"
+        )
         self.sync_button.configure(text="Stop screen sync" if self.screen else "Start screen sync")
         self.freeze_button.configure(state="normal" if self.effect else "disabled")
         self.counter.configure(text=f"{len(self.selected)} selected")

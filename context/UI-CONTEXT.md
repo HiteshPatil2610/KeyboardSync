@@ -27,7 +27,7 @@ The sampled color is deliberately unsmoothed in this diagnostic view so the user
 
 ## Zone picker
 
-**Start screen sync** maps the bottom 12.5% of the detected picture on monitor 1 to 24 distinct zones at maximum RGB output. The framing label shows Auto, Full screen or an estimated picture ratio. **Stop screen sync** releases the keyboard. Freeze keeps the frame for editing. Starting a preset ends screen capture.
+**Start screen sync** maps the bottom 5% of the detected picture on monitor 1 to 24 distinct zones at maximum RGB output. The framing label shows Auto, Full screen or an estimated picture ratio. **Stop screen sync** releases the keyboard. Freeze keeps the frame for editing. Starting a preset ends screen capture.
 
 `Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. X or Escape hides the window to the Windows tray. Release and Quit return firmware control without changing a profile.
 

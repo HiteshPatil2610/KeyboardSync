@@ -62,8 +62,16 @@ class ZoneSyncTests(unittest.TestCase):
 
     def test_capture_band_at_monitor_offset(self):
         monitor = dict(left=-2560, top=80, width=2560, height=1600)
-        self.assertEqual(bottom_band(monitor), dict(left=-2560, top=1480, width=2560, height=200))
+        self.assertEqual(bottom_band(monitor), dict(left=-2560, top=1600, width=2560, height=80))
         self.assertEqual(monitor["height"], 1600)
+
+    def test_only_bottom_five_percent_drives_paired_strips(self):
+        for top, bottom, start, end in ((0, 180, 171, 180), (9, 171, 160, 168)):
+            image = Image.new("RGB", (288, 180))
+            image.paste("red", (0, top, 288, bottom))
+            image.paste("blue", (0, start, 288, end))
+            colors = ZoneSync(12).analyze_screen(image, dict(width=2560, height=1600))
+            self.assertEqual(colors, (RGB(0, 0, 255),) * 24)
 
     def test_all_24_strips_at_full_output(self):
         image = Image.new("RGB", SIZE)

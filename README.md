@@ -122,7 +122,7 @@ The layout is temporary. Reset layout clears the editor. Apply again to show the
 
 **Screen strips** defaults to 12. Each pair of adjacent lamps shares a single color, including during fades. Choose 24 for individual lamps, 8 for groups of three, or 6 for groups of four. This affects screen sync only. Wider strips can reduce visible spill between adjacent lights at the cost of horizontal detail. **Test zone 1** holds only the first lamp red until you resume sync, apply another layout or release the keyboard.
 
-Stop sync in the separate Screen Preview first. In Zone Picker choose **Start screen sync**. The picker looks for matching dark bars above and below the picture or on both sides of monitor 1. It divides the bottom 12.5% of the visible picture into 24 strips, leaving a small gap above a detected bottom bar for playback controls. Each strip combines vertical samples and sends one color to its entire keyboard zone.
+Stop sync in the separate Screen Preview first. In Zone Picker choose **Start screen sync**. The picker looks for matching dark bars above and below the picture or on both sides of monitor 1. It divides the bottom 5% of the visible picture into the selected number of strips, leaving a small gap above a detected bottom bar for playback controls. Each strip combines vertical samples and sends one color to its entire keyboard zone.
 
 The label shows **Full screen**, **16:9**, or an estimated aspect ratio. Detection uses visible borders. Very dark scenes, subtitles, overlays or uneven margins can affect the estimate. For best results, hide the player controls. The picker continues in the tray. **Freeze** stops capture and holds the colors for editing. **Stop screen sync** releases the keyboard.
 

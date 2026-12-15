@@ -8,6 +8,8 @@ Keep adaptive full-screen sync separate from the Zone Picker's full-output strip
 
 ## Completed
 
+- Reduced the Zone Picker band to 5% of detected picture height. Full-screen and letterboxed band tests passed.
+
 - Added adjustable strip grouping and a persistent-on-screen zone 1 isolation test. The physical top/bottom spread of the first lamp still needs a visual check.
 
 - Zone Picker detects paired bars and averages each strip vertically before the color vote. The supplied video screenshot tested as 16:9 on a 16:10 display. All 41 tests passed. A hidden live capture with simulated keyboard output processed 43 frames in 1.5 seconds.

@@ -14,6 +14,7 @@ CELL = 12
 SIZE = (COUNT * CELL, CELL)
 WHITE = RGB(255, 255, 255)
 STRIP_COUNTS = (24, 12, 8, 6)
+BAND_FRACTION = 0.05
 
 
 def full_color(color: RGB, fallback: RGB = WHITE) -> RGB:
@@ -25,7 +26,7 @@ def full_color(color: RGB, fallback: RGB = WHITE) -> RGB:
 
 
 def bottom_band(monitor):
-    height = max(1, round(monitor["height"] / 8))
+    height = max(1, round(monitor["height"] * BAND_FRACTION))
     return dict(monitor, top=monitor["top"] + monitor["height"] - height, height=height)
 
 

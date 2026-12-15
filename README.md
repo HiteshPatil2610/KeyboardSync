@@ -110,6 +110,12 @@ Double-click **Open-KeyboardSync-Zone-Picker.bat**. This separate window control
 
 The layout is temporary. Reset layout clears the editor. Apply again to show the original colors. No saved keyboard profile is edited.
 
+### One-click lighting presets
+
+Stop screen sync first. Click a preset in the zone picker to immediately replace all 24 colors. Wave moves a rainbow across the keyboard, Random fades each zone through changing colors, Comet sweeps a bright tail across the keys, Ocean blends blue and turquoise, and Pulse gently brightens and dims a violet gradient. Rainbow and Shuffle stay still. Each click on Shuffle creates a new layout.
+
+**Freeze** holds the current frame for editing. Selecting a zone also freezes motion. **Undo** restores the previous layout in the editor, then **Apply to keyboard** sends it. **Release keyboard** stops the effect and returns control to firmware.
+
 ## Screen color preview
 
 Double-click `Open-KeyboardSync-Screen-Preview.bat` to open a small always-on-top preview. It samples the complete selected monitor and ranks 10-degree hue bins by saturation-squared times brightness. The Windows capture path scales the monitor into a 64×36 analysis image; other capture paths analyze at up to 96×54. The winning hue and its neighboring bins are averaged into a representative screen color. Bright near-white pixels vote in a separate white bin, so white can be selected when it dominates the screen; mid-gray and very dark pixels do not vote. If neither a clear hue nor white dominates, the preview falls back to the sampled average. The preview shows each frame's measurement directly for easy comparison.

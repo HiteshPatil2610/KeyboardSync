@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections import deque
+import random
+import time
 import tkinter as tk
 from tkinter import colorchooser, font, messagebox
 
 from keyboardsync.gui import PRESETS, _label_color
 from keyboardsync.lamp_array import LegionC195LampArray
 from keyboardsync.models import RGB
+from keyboardsync.patterns import ANIMATED, STATIC, pattern
 
 BG = "#101820"
 PANEL = "#233342"
@@ -24,6 +28,9 @@ class ZonePicker:
         self.layout: list[RGB | None] = [None] * COUNT
         self.selected: set[int] = set()
         self.history: list[list[RGB | None]] = []
+        self.effect = None
+        self.timer = None
+        self.recent = deque(maxlen=5)
         root.title("KeyboardSync · Zone picker")
         root.configure(bg=BG, padx=22, pady=20)
         root.resizable(False, False)
@@ -55,6 +62,15 @@ class ZonePicker:
         tk.Label(root, text="Select zones, then choose a color. Repeat for each group and apply together.",
                  bg=BG, fg=MUTED, font=self.body).pack(anchor="w", pady=(4, 0))
 
+        effects = row(16)
+        self.presets = {}
+        for name in (*ANIMATED, *STATIC):
+            self.presets[name] = button(
+                effects, name, lambda n=name: self.play(n), "#29465B" if name in ANIMATED else PANEL
+            )
+        self.freeze_button = button(effects, "Freeze", self.freeze, side="right")
+        tk.Label(root, text="Stop screen sync first. Presets apply immediately. Rainbow and Shuffle are static.",
+                 font=self.body, fg=MUTED, bg=BG).pack(anchor="w", pady=(5, 0))
         tools = row(18)
         self.counter = tk.Label(tools, bg=BG, fg=INK, font=self.bold)
         self.counter.pack(side="left")
@@ -89,6 +105,7 @@ class ZonePicker:
         self.refresh("Stop screen sync before applying. Closing this window restores firmware control.")
 
     def refresh(self, message=None, error=False):
+        self.freeze_button.configure(state="normal" if self.effect else "disabled")
         self.counter.configure(text=f"{len(self.selected)} selected")
         for i, tile in enumerate(self.tiles):
             color = self.layout[i]
@@ -99,18 +116,75 @@ class ZonePicker:
             fg = _label_color(bg)
             tile.configure(text=f"{i+1:02}\n{marker}", bg=bg, fg=fg,
                            activebackground=bg, activeforeground=fg)
-        self.badge.configure(text="KEYBOARD ACTIVE" if self.device else "PREVIEW ONLY")
+        self.badge.configure(text=self.effect.upper() if self.effect else
+                             ("KEYBOARD ACTIVE" if self.device else "PREVIEW ONLY"))
         self.undo_button.configure(state="normal" if self.history else "disabled")
         self.release_button.configure(state="normal" if self.device else "disabled")
         self.apply_button.configure(state="normal" if self.device or any(self.layout) else "disabled")
         if message is not None:
             self.status.configure(text=message, fg="#FF9999" if error else MUTED)
 
+    def freeze(self):
+        if self.timer is not None:
+            self.root.after_cancel(self.timer)
+            self.timer = None
+        if self.effect:
+            self.effect = None
+            self.refresh("Pattern frozen. Edit this frame or choose another preset.")
+
+    def play(self, name):
+        self.freeze()
+        self.history.append(self.layout.copy())
+        self.selected.clear()
+        self.seed = random.randrange(2**32)
+        colors = pattern(name, 0, self.seed)
+        self.layout = list(colors)
+        try:
+            if self.device is None:
+                self.device = LegionC195LampArray()
+            self.device.apply_zones(colors)
+        except Exception as error:
+            if self.release():
+                self.refresh(f"Could not start {name} · {error}", True)
+            return
+        if name in STATIC:
+            self.refresh(f"{name} applied · All 24 zones matched.")
+            return
+        self.effect = name
+        self.started = time.monotonic()
+        self.next_check = self.started + 1
+        self.recent.clear()
+        self.recent.append(colors)
+        self.refresh(f"{name} playing · Freeze to hold a frame or edit zones.")
+        self.timer = self.root.after(80, self.tick)
+
+    def tick(self):
+        self.timer = None
+        if not self.effect or self.device is None:
+            return
+        now = time.monotonic()
+        try:
+            if now >= self.next_check:
+                if self.device.read_zones() not in self.recent:
+                    raise RuntimeError("Keyboard no longer matches the pattern")
+                self.next_check = now + 1
+            colors = pattern(self.effect, now - self.started, self.seed)
+            self.device.write_zones(colors)
+            self.recent.append(colors)
+            self.layout = list(colors)
+            self.refresh()
+            self.timer = self.root.after(80, self.tick)
+        except Exception as error:
+            if self.release():
+                self.refresh(f"Pattern stopped · {error}", True)
+
     def select(self, indices):
+        self.freeze()
         self.selected = set(indices)
         self.refresh()
 
     def toggle(self, index):
+        self.freeze()
         self.selected.symmetric_difference_update({index})
         self.refresh()
 
@@ -135,12 +209,14 @@ class ZonePicker:
         self.refresh(f"Assigned {color.hex}. Choose another group or apply the layout.")
 
     def undo(self):
+        self.freeze()
         if self.history:
             self.layout = self.history.pop()
             self.selected.clear()
             self.refresh("Last edit undone. Apply to update the keyboard.")
 
     def reset(self):
+        self.freeze()
         if any(self.layout):
             self.history.append(self.layout)
         self.layout = [None] * COUNT
@@ -148,6 +224,7 @@ class ZonePicker:
         self.refresh("Layout cleared. Unassigned zones use their original colors.")
 
     def apply(self):
+        self.freeze()
         if self.device is None and not messagebox.askokcancel(
             "Apply zone colors", "Stop screen sync first to avoid competing lighting updates.\n\n"
             "Apply these colors until you release the keyboard or close this window?",
@@ -165,6 +242,7 @@ class ZonePicker:
         self.refresh("All 24 zones matched. Keep this window open to hold the colors.")
 
     def release(self):
+        self.freeze()
         device, self.device = self.device, None
         if device:
             try:

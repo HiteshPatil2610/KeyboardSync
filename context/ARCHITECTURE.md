@@ -36,6 +36,8 @@ The preview opens [`lamp_array.py`](../src/keyboardsync/lamp_array.py) only on *
 
 `zone_picker.py` edits a list of 24 optional colors. On Apply, `LegionC195LampArray.apply_zones` fills unassigned entries from the pre-handoff readback, groups adjacent matching colors into inclusive LampArray ranges, commits the last range and verifies each zone. The uniform preview keeps its separate send and monitoring methods.
 
+`patterns.py` generates RGB tuples from elapsed time and a seed. The picker verifies the first frame with `apply_zones`, then schedules changed patterns via Tk every 80 ms plus processing time. `write_zones` skips the manual settling delay. Once per second the picker checks the controller against the last five frames and releases on disagreement. No animation code runs in the screen preview.
+
 ## Separate screen-to-zone pipeline
 
 ```text

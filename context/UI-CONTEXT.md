@@ -29,6 +29,8 @@ The sampled color is deliberately unsmoothed in this diagnostic view so the user
 
 `Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. Keep the window open to hold colors. Release and Close return firmware control without changing a profile.
 
+The preset row applies a whole-keyboard layout immediately. Wave, Random, Comet, Ocean and Pulse animate. Rainbow and Shuffle are static. Freeze or select a zone to edit a snapshot. Release cancels the timer and returns keyboard control.
+
 ## Keep the interaction simple
 
 Prefer short status text that fits the window, clear current-state feedback, and native controls. Avoid animation, heavy image previews, extra dependencies, and controls that confuse target capture rate with measured rate.

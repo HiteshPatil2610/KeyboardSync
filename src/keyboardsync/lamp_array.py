@@ -121,6 +121,17 @@ class LegionC195LampArray:
 
     def apply_zones(self, layout: tuple[RGB | None, ...]) -> tuple[RGB, ...]:
         """Apply one manual layout. Unassigned lamps keep their original colors."""
+        colors = self.write_zones(layout)
+        time.sleep(0.18)
+        actual = self.read_zones()
+        wrong = [str(i) for i, (a, b) in enumerate(zip(actual, colors, strict=True), 1)
+                 if a != b]
+        if wrong:
+            raise RuntimeError("Color mismatch in zones " + ", ".join(wrong))
+        return actual
+
+    def write_zones(self, layout: tuple[RGB | None, ...]) -> tuple[RGB, ...]:
+        """Send one frame. Animated callers check readback on a separate cadence."""
         if self._closed:
             raise RuntimeError("Keyboard control is closed")
         if len(layout) != C195.ZONE_COUNT:
@@ -140,13 +151,7 @@ class LegionC195LampArray:
                 color.red, color.green, color.blue, 1,
             ))
             first = last + 1
-        time.sleep(0.18)
-        actual = self.read_zones()
-        wrong = [str(i) for i, (a, b) in enumerate(zip(actual, colors, strict=True), 1)
-                 if a != b]
-        if wrong:
-            raise RuntimeError("Color mismatch in zones " + ", ".join(wrong))
-        return actual
+        return colors
 
     def _prune_history(self, now: float) -> None:
         # Include the color in effect at the start of the 250 ms lag window.

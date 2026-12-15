@@ -67,8 +67,8 @@ class ZonePicker:
 
         sync = row(14)
         self.sync_button = button(sync, "Start screen sync", self.toggle_screen, ACCENT, BG)
-        tk.Label(sync, text="Bottom 12.5%   ·   24 independent zones   ·   Max brightness",
-                 font=self.body, fg=MUTED, bg=BG).pack(side="left", padx=6)
+        self.framing = tk.Label(sync, font=self.body, fg=MUTED, bg=BG)
+        self.framing.pack(side="left", padx=6)
         effects = row(12)
         self.presets = {}
         for name in (*ANIMATED, *STATIC):
@@ -112,6 +112,8 @@ class ZonePicker:
         self.refresh("Stop sync in Screen Preview before using this picker.")
 
     def refresh(self, message=None, error=False):
+        mode = self.screen.framing if self.screen else "Auto"
+        self.framing.configure(text=f"{mode}   ·   Bottom 12.5%   ·   24 zones   ·   Max brightness")
         self.sync_button.configure(text="Stop screen sync" if self.screen else "Start screen sync")
         self.freeze_button.configure(state="normal" if self.effect else "disabled")
         self.counter.configure(text=f"{len(self.selected)} selected")

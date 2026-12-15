@@ -4,7 +4,7 @@
 
 KeyboardSync is a small Windows-first Python project for exploring screen-to-keyboard color synchronization on the user's Lenovo Legion Pro 5 16AFR10. The keyboard is reported as 24-zone RGB and enumerates as `VID_048D&PID_C195`.
 
-Screen Preview applies one dominant color with adaptive brightness to the whole keyboard. Zone Picker can sample the bottom 12.5% of the display and independently color 24 zones at full RGB output.
+Screen Preview applies one dominant color with adaptive brightness to the whole keyboard. Zone Picker samples the bottom 12.5% of the detected picture and sends one full-output color to each of 24 zones.
 
 ## Current focus
 

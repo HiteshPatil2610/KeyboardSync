@@ -4,11 +4,62 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from keyboardsync.models import RGB
+from keyboardsync.framing import PictureBounds
 from keyboardsync.zone_picker import ZonePicker
 from keyboardsync.zone_sync import CELL, SIZE, ZoneSync, bottom_band
 
 
 class ZoneSyncTests(unittest.TestCase):
+    def test_player_controls_and_seek_line_are_excluded(self):
+        image = Image.new("RGB", (288, 180), (60, 65, 65))
+        image.paste("blue", (0, 9, 288, 171))
+        image.paste("white", (20, 4, 120, 6))
+        image.paste("red", (0, 169, 288, 170))
+        image.paste("white", (15, 174, 70, 178))
+        sync = ZoneSync()
+        colors = sync.analyze_screen(image, dict(width=2560, height=1600))
+        self.assertEqual(sync.framing, "16:9")
+        self.assertEqual(colors, (RGB(0, 0, 255),) * 24)
+
+    def test_wide_narrow_and_full_content(self):
+        for box in ((0, 30, 288, 150), (24, 0, 264, 180), (0, 0, 288, 180),
+                    (0, 9, 288, 172), (93, 0, 195, 180)):
+            with self.subTest(box=box):
+                image = Image.new("RGB", (288, 180))
+                image.paste("red", box)
+                expected = (box[0], box[1], box[2], 180-box[1])
+                self.assertEqual(PictureBounds().update(image), expected)
+
+    def test_one_dark_edge_and_solid_black_are_not_bars(self):
+        image = Image.new("RGB", (288, 180))
+        self.assertEqual(PictureBounds().update(image), (0, 0, 288, 180))
+        image.paste("blue", (0, 0, 288, 155))
+        self.assertEqual(PictureBounds().update(image), (0, 0, 288, 180))
+
+    def test_stable_resize_required(self):
+        tracker = PictureBounds()
+        image = Image.new("RGB", (288, 180))
+        image.paste("white", (0, 9, 288, 171))
+        self.assertEqual(tracker.update(image)[1], 9)
+        image.paste("white", (0, 0, 288, 180))
+        for _ in range(11):
+            self.assertEqual(tracker.update(image)[1], 9)
+        self.assertEqual(tracker.update(image)[1], 0)
+
+    def test_top_and_bottom_halves_collapse_to_one_uniform_color(self):
+        image = Image.new("RGB", SIZE, "red")
+        image.paste("blue", (0, CELL//2, SIZE[0], CELL))
+        self.assertEqual(ZoneSync().analyze(image), (RGB(255, 0, 255),) * 24)
+        self.assertEqual(ZoneSync().analyze(image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)),
+                         (RGB(255, 0, 255),) * 24)
+
+    def test_pillarbox_retains_24_distinct_zones(self):
+        image = Image.new("RGB", (288, 180))
+        for i in range(24):
+            image.paste((255, i*8, 0), (24+i*10, 0, 34+i*10, 180))
+        colors = ZoneSync().analyze_screen(image, dict(width=2560, height=1600))
+        self.assertEqual(colors, tuple(RGB(255, i*8, 0) for i in range(24)))
+
     def test_capture_band_at_monitor_offset(self):
         monitor = dict(left=-2560, top=80, width=2560, height=1600)
         self.assertEqual(bottom_band(monitor), dict(left=-2560, top=1480, width=2560, height=200))

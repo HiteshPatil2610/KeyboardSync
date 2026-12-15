@@ -8,6 +8,8 @@ Keep adaptive full-screen sync separate from the Zone Picker's full-output strip
 
 ## Completed
 
+- Zone Picker detects paired bars and averages each strip vertically before the color vote. The supplied video screenshot tested as 16:9 on a 16:10 display. All 41 tests passed. A hidden live capture with simulated keyboard output processed 43 frames in 1.5 seconds.
+
 - Added Zone Picker screen sync. All 35 tests passed. Real bottom-edge capture with simulated keyboard output processed 43 frames in 1.5 seconds. Verify physical strip alignment visually.
 
 - Added tray support for both live tools with reopen-on-relaunch and a shared keyboard ownership guard. All 30 tests passed. Windows tray checks used real Tk and pystray with simulated lighting output.

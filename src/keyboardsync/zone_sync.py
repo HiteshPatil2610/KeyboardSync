@@ -3,6 +3,7 @@
 from PIL import Image
 
 from keyboardsync.capture import MonitorCapture
+from keyboardsync.framing import PictureBounds
 from keyboardsync.hue_analysis import DominantHueAnalyzer
 from keyboardsync.models import RGB
 from keyboardsync.patterns import COUNT
@@ -33,10 +34,12 @@ class ZoneSync:
         self.smoother = ExponentialSmoother(alpha=0.2, deadband=3)
         self.previous = (WHITE,) * COUNT
         self.capture = None
+        self.picture = PictureBounds()
+        self.framing = "Auto"
 
     def start(self):
-        band = bottom_band(MonitorCapture.list_monitors()[1])
-        self.capture = GdiPreviewCapture(band, SIZE)
+        monitor = MonitorCapture.list_monitors()[1]
+        self.capture = GdiPreviewCapture(monitor, (SIZE[0], 180))
         self.capture.__enter__()
 
     def close(self):
@@ -51,22 +54,40 @@ class ZoneSync:
 
             left, top, right, bottom = _native_window_bounds(root)
             band = self.capture.monitor
-            x = SIZE[0] / band["width"]
-            y = SIZE[1] / band["height"]
-            # Mask the editor if it overlaps the band. Black casts no hue vote.
+            x = image.width / band["width"]
+            y = image.height / band["height"]
+            # Mask the editor if it overlaps the picture.
             image.paste((0, 0, 0), (
                 round((left - band["left"]) * x), round((top - band["top"]) * y),
                 round((right - band["left"]) * x), round((bottom - band["top"]) * y),
             ))
-        return self.analyze(image)
+        return self.analyze_screen(image, self.capture.monitor)
+
+    def analyze_screen(self, image, monitor):
+        left, top, right, bottom = self.picture.update(image)
+        height = bottom - top
+        if left or top:
+            ratio = ((right - left) * monitor["width"] / image.width
+                     / (height * monitor["height"] / image.height))
+            self.framing = "16:9" if abs(ratio - 16/9) < 0.025 else f"{ratio:.2f}:1"
+        else:
+            self.framing = "Full screen"
+        # Leave a small gap above detected bars for the player's seek line.
+        inset = round(height * 0.02) if top else 0
+        band = bottom_band(dict(top=top - inset, height=height))
+        strip = image.crop((left, band["top"], right, bottom - inset))
+        return self.analyze(strip.resize(SIZE, Image.Resampling.NEAREST))
 
     def analyze(self, image: Image.Image) -> tuple[RGB, ...]:
         if image.size != SIZE:
             raise ValueError("Unexpected zone sample dimensions")
         targets = []
         black = []
+        # Collapse vertical detail before voting. Each strip contributes one
+        # horizontal row and produces exactly one RGB for its entire lamp.
+        row = image.resize((image.width, 1), Image.Resampling.BOX)
         for i, previous in enumerate(self.previous):
-            cell = image.crop((i * CELL, 0, (i + 1) * CELL, CELL))
+            cell = row.crop((i * CELL, 0, (i + 1) * CELL, 1))
             color = self.analyzer.analyze(cell).color
             black.append(color == RGB(0, 0, 0))
             targets.append(full_color(color, previous))

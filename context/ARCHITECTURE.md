@@ -38,7 +38,7 @@ Windows launchers use pythonw. `tray.py` runs pystray on a separate thread and d
 
 ## Zone Picker screen sync
 
-`zone_sync.py` captures only the bottom eighth of monitor 1 with GDI, scaled to 288×12. Each 12×12 sample uses its own hue histogram. RGB normalization before and after smoothing keeps every peak at 255. Black holds the last output or white at startup. The picker targets 30 Hz, skips identical writes and uses the same readback and release path as the animated presets. Freeze closes capture while holding the last layout.
+`zone_sync.py` captures monitor 1 at 288×180. `framing.py` checks opposite edges for dark bars every sixth frame. After the initial estimate it requires two matching observations to switch. The bottom eighth of the picture is inset by 2% of picture height above detected horizontal bars. Each of 24 strips is averaged vertically before the hue vote, producing one RGB per lamp. RGB normalization around smoothing keeps every peak at 255. Black holds the last output or white at startup. The picker targets 30 Hz, skips identical writes and uses the same readback and release path as the animated presets. Freeze closes capture while holding the last layout.
 
 ## Manual zone output
 

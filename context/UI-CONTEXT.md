@@ -25,6 +25,10 @@ The sampled color is deliberately unsmoothed in this diagnostic view so the user
 - Its Apply button writes a shared color to saved profile 5 and reports success/failure.
 - It is a manual device tool, not the current ambient preview. Do not change its behavior while working on the screen-only analyzer unless requested.
 
+## Zone picker
+
+`Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. Keep the window open to hold colors. Release and Close return firmware control without changing a profile.
+
 ## Keep the interaction simple
 
 Prefer short status text that fits the window, clear current-state feedback, and native controls. Avoid animation, heavy image previews, extra dependencies, and controls that confuse target capture rate with measured rate.

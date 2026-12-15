@@ -13,6 +13,8 @@ The user wants an ambient effect based on screen color. The longer-term concept 
 - Update at a 30 frames/sec target and display the measured rate so the user can judge responsiveness.
 - When requested, use Lenovo's temporary control switch and HID LampArray to apply a single filtered color to all 24 zones. Check the reported zone colors while running.
 
+The separate manual zone picker lets the user assign distinct colors to any subset of zones. Start it with `Open-KeyboardSync-Zone-Picker.bat`. Stop screen sync before applying a manual layout.
+
 ## Environment and launch
 
 - Operating system: Windows.

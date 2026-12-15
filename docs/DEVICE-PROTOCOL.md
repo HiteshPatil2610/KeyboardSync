@@ -28,6 +28,12 @@ The preview reads the zones before requesting control, about 180 ms after the fi
 - With Lenovo's handoff, green and blue both matched all 24 zones at both checks in the same session. The patched preview also sent `#158EDD` from a test image and read that exact value back on every zone.
 - Release returned all zones to the original red. Profile 5 and brightness 9 remained unchanged. No saved-profile command was used. Windows Dynamic Lighting was off during the checks. Sustained tracking and perceived flicker need visual assessment.
 
+## Manual range updates
+
+The zone picker uses report 5 with little-endian first and last lamp indices, both inclusive. The completion flag is zero for intermediate ranges and one on the final range. UI zone 1 addresses lamp 0 and compares against vendor ID 1. The picker checks all 24 reported values after 180 ms and releases on a mismatch. Controller values alone cannot establish physical left-to-right order.
+
+On the tested 16AFR10, all 24 controller values matched an eight-red, eight-green, eight-blue layout at 180 ms and again 1.5 seconds later. Release restored the initial red color, profile 5 and brightness 9. The 24 distinct single-lamp report sequence was tested with simulated HID.
+
 ## 24-zone layout
 
 The tested LampArray reports increasing X coordinates for indices 0 through 23. OpenRGB's software layout uses a four-row, six-column grid of vendor IDs 1 through 24. The physical per-strip order still needs a visual test. The preview sends one color to the entire range, so orientation has no effect.

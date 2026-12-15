@@ -99,6 +99,17 @@ Double-click `Open-KeyboardSync-Color-Picker.bat` to open the lightweight Tkinte
 
 The project environment and HID extra must already be installed. The Apply button updates saved profile 5, so its color is persistent. The app opens the keyboard HID interface only after you press Apply.
 
+## Zone picker
+
+Double-click **Open-KeyboardSync-Zone-Picker.bat**. This separate window controls the 24 zones manually.
+
+1. Select individual numbered strips or use Left, Center, Right or All.
+2. Choose a preset, Custom or Off. The selection clears so you can paint another group. Undo reverses the last edit.
+3. Stop any running screen sync, then press **Apply to keyboard**. Untouched zones keep the colors read when control started. The picker checks each zone against the requested layout.
+4. Leave the window open to hold the colors. **Release keyboard** or Close returns control to firmware. You can then start screen sync again.
+
+The layout is temporary. Reset layout clears the editor. Apply again to show the original colors. No saved keyboard profile is edited.
+
 ## Screen color preview
 
 Double-click `Open-KeyboardSync-Screen-Preview.bat` to open a small always-on-top preview. It samples the complete selected monitor and ranks 10-degree hue bins by saturation-squared times brightness. The Windows capture path scales the monitor into a 64×36 analysis image; other capture paths analyze at up to 96×54. The winning hue and its neighboring bins are averaged into a representative screen color. Bright near-white pixels vote in a separate white bin, so white can be selected when it dominates the screen; mid-gray and very dark pixels do not vote. If neither a clear hue nor white dominates, the preview falls back to the sampled average. The preview shows each frame's measurement directly for easy comparison.
@@ -141,6 +152,7 @@ src/keyboardsync/
   pipeline.py      policy + smoothing orchestration
   policies.py      shared bottom-band and per-cell color policies
   preview.py       screen preview with optional explicit C195 sync
+  zone_picker.py   manual 24-zone color editor
   smoothing.py     per-zone exponential smoothing
 docs/
   DEVICE-PROTOCOL.md  clean-room notes and hardware verification status

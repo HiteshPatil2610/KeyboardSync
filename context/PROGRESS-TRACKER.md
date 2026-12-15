@@ -4,9 +4,11 @@ Last updated: 2026-12-15
 
 ## Current phase
 
-Check sustained visible tracking with the new uniform LampArray output on the Legion Pro 5 16AFR10. Keep the preview screen-only on launch.
+Keep the working full-screen sync intact and test the separate manual 24-zone picker.
 
 ## Completed
+
+- Added the standalone zone picker. All 22 tests passed. On the C195, zones 1–8 reported red, 9–16 green and 17–24 blue at 180 ms and again 1.5 seconds later. Release restored red across all zones with profile 5 and brightness 9 unchanged.
 
 - Corrected brightness to stay at 10% for 85–100% darkness and 100% for 0–10% darkness, with a linear transition. All 19 tests passed. Simulated preview output rose from #1A1A1A to #FFFFFF as darkness fell from 85% to 10%.
 
@@ -35,10 +37,10 @@ Check sustained visible tracking with the new uniform LampArray output on the Le
 
 ## Current state
 
-Sync was left off after testing. No saved profile was written. The checks measured controller state, with sustained live visual behavior still to be assessed.
+The user confirmed full-screen brightness sync works. The manual editor uses temporary lighting and was released after testing. No saved profile was written.
 
 ## Next steps
 
 1. Compare the overlay swatch, latest sent color, last 24-zone check and visible lighting on a changing screen.
 2. If the preview stops, record the exact error. Check for competing lighting software before changing the protocol.
-3. Keep independent per-zone colors for a later phase. The preview currently sends a single shared color.
+3. Check physical orientation using individual zone selections. Automatic per-zone screen mapping remains separate future work.

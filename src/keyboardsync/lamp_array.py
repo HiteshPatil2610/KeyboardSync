@@ -60,7 +60,7 @@ class LegionC195LampArray:
             setup.callback(self._lamps.close)
             self._lamps.open_path(lamp_path)
             self._validate_lamps()
-            self.read_zones()
+            self.initial_zones = self.read_zones()
 
             # Register each inverse before sending. A short write can still
             # reach the controller. ExitStack also runs both releases on error.
@@ -118,6 +118,35 @@ class LegionC195LampArray:
             self._next_check = now + 0.18
         self._recent.append((now, color))
         self._prune_history(now)
+
+    def apply_zones(self, layout: tuple[RGB | None, ...]) -> tuple[RGB, ...]:
+        """Apply one manual layout. Unassigned lamps keep their original colors."""
+        if self._closed:
+            raise RuntimeError("Keyboard control is closed")
+        if len(layout) != C195.ZONE_COUNT:
+            raise ValueError("Expected 24 zone colors")
+        colors = tuple(
+            color if color is not None else original
+            for color, original in zip(layout, self.initial_zones, strict=True)
+        )
+        # Each range uses zero-based inclusive indices. Commit on the last one.
+        first = 0
+        for last, color in enumerate(colors):
+            final = last == len(colors) - 1
+            if not final and colors[last + 1] == color:
+                continue
+            _write(self._lamps, struct.pack(
+                "<BBHHBBBB", 5, int(final), first, last,
+                color.red, color.green, color.blue, 1,
+            ))
+            first = last + 1
+        time.sleep(0.18)
+        actual = self.read_zones()
+        wrong = [str(i) for i, (a, b) in enumerate(zip(actual, colors, strict=True), 1)
+                 if a != b]
+        if wrong:
+            raise RuntimeError("Color mismatch in zones " + ", ".join(wrong))
+        return actual
 
     def _prune_history(self, now: float) -> None:
         # Include the color in effect at the start of the 250 ms lag window.

@@ -32,6 +32,10 @@ The preview opens [`lamp_array.py`](../src/keyboardsync/lamp_array.py) only on *
 - This uses Microsoft's `timeBeginPeriod` / `timeEndPeriod` pair. Windows 10 version 2004 and later scopes the resolution request to the calling process; Windows documentation notes potential power/scheduling cost and that Windows 11 may not guarantee the higher resolution while the window is hidden or minimized. See [Microsoft's `timeBeginPeriod` reference](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod).
 - The overlay labels itself **SCREEN ONLY** until sync starts. The swatch reflects each analyzed frame directly; smoothing applies only to keyboard output.
 
+## Manual zone output
+
+`zone_picker.py` edits a list of 24 optional colors. On Apply, `LegionC195LampArray.apply_zones` fills unassigned entries from the pre-handoff readback, groups adjacent matching colors into inclusive LampArray ranges, commits the last range and verifies each zone. The uniform preview keeps its separate send and monitoring methods.
+
 ## Separate screen-to-zone pipeline
 
 ```text

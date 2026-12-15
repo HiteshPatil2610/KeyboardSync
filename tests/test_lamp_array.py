@@ -134,6 +134,43 @@ class LampArrayTests(unittest.TestCase):
                 device.send(ZoneFrame(colors, datetime.now(timezone.utc)))
         self.assertEqual(self.reports[-1], b"\x06\x00")
 
+    def test_manual_ranges_keep_untouched_zones_and_commit_once(self):
+        device = self.connect()
+        layout = (None,) + (GREEN,) * 22 + (BLUE,)
+        expected = (RED,) + layout[1:]
+        self.control.get_feature_report.return_value = (
+            response(RED)[:9] + response(GREEN)[9:-5] + response(BLUE)[-5:]
+        )
+        self.assertEqual(device.apply_zones(layout), expected)
+        self.assertEqual(self.reports[-4:], [
+            bytes.fromhex("05 00 00 00 00 00 FF 00 00 01"),
+            bytes.fromhex("05 00 01 00 16 00 00 FF 00 01"),
+            bytes.fromhex("05 01 17 00 17 00 00 00 FF 01"),
+            QUERY,
+        ])
+
+    def test_manual_individual_zones_and_off(self):
+        device = self.connect()
+        colors = tuple(RGB(i, 2*i, 3*i) for i in range(24))
+        self.control.get_feature_report.return_value = response(RED)[:4] + b"".join(
+            struct.pack("<HBBB", i+1, i, i*2, i*3) for i in range(24)
+        )
+        self.assertEqual(device.apply_zones(colors), colors)
+        writes = [r for r in self.reports if r[0] == 5]
+        self.assertEqual(len(writes), 24)
+        for i, report in enumerate(writes):
+            self.assertEqual(report, bytes((5, int(i == 23), i, 0, i, 0, i, i*2, i*3, 1)))
+
+    def test_manual_wrong_zone_and_invalid_layout(self):
+        device = self.connect()
+        with self.assertRaises(ValueError):
+            device.apply_zones((None,) * 23)
+        with self.assertRaisesRegex(RuntimeError, "zones 24"):
+            device.apply_zones((None,) * 23 + (BLUE,))
+        device.close()
+        with self.assertRaises(RuntimeError):
+            device.apply_zones((RED,) * 24)
+
     def test_readback_accepts_brief_lag_but_rejects_stale_color(self):
         device = self.connect()
         device.send(frame(RED))

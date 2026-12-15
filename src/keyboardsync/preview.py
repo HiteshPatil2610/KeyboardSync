@@ -399,7 +399,9 @@ class ScreenColorPreview:
             # Import/open HID only after the user presses Start sync.
             from keyboardsync.backend import LegionC195HIDBackend
 
-            self.keyboard_backend = LegionC195HIDBackend()
+            self.keyboard_backend = LegionC195HIDBackend(
+                reassert_direct_mode_each_frame=True
+            )
         except Exception as error:
             self.keyboard_backend = None
             detail = str(error)
@@ -423,7 +425,9 @@ class ScreenColorPreview:
             activebackground="#8A4855",
         )
         self.mode_badge.configure(text="SYNC ACTIVE", fg=SUCCESS)
-        self.sync_status.set("Temporary direct mode · all 24 zones · experimental")
+        self.sync_status.set(
+            "D0 refresh per update · all 24 zones · experimental"
+        )
         self.sync_status_label.configure(fg=SUCCESS)
         if self.latest_color is not None:
             self._sync_color(self.latest_color)
@@ -449,7 +453,7 @@ class ScreenColorPreview:
             return
 
         self.last_sent_color = filtered_color
-        self.sync_status.set(f"Synced {filtered_color.hex} to all 24 zones")
+        self.sync_status.set(f"Sent {filtered_color.hex} to all 24 zones")
         self.sync_status_label.configure(fg=SUCCESS)
 
     def _stop_keyboard_sync(self, message: str | None = None) -> None:

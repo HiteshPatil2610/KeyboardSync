@@ -13,7 +13,8 @@ Keep the utilities small, quick to open, and easy to understand. They use standa
 - Shows the rolling measured rate versus the target rate and an advancing frame counter.
 - Defaults to monitor 1 and 30 frames/sec; Pause/Resume, Start/Stop sync, and Close controls are available, and Escape closes the app.
 - HID opens only after **Start sync**. The active state displays **SYNC ACTIVE**, sends one smoothed shared color to all 24 zones, and uses temporary direct mode. Stop/Close attempt to return control to firmware lighting.
-- The sync status identifies the experimental path, shows the most recently sent color, and displays errors if connection, writes, or cleanup fail.
+- The preview reasserts `D0` before each changed `A1` color report. This protocol behavior is based on a related Gen10 device and is still unverified on this C195 keyboard.
+- The sync status shows the last color HIDAPI accepted and displays errors if connection, writes, or cleanup fail. It does not claim that the keyboard acknowledged or visibly applied a color.
 
 The sampled color is deliberately unsmoothed in this diagnostic view so the user can compare what the analyzer selected with what is on screen. Apply smoothing only to keyboard output so the displayed analysis color remains clear.
 

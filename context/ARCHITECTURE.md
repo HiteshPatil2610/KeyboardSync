@@ -10,7 +10,7 @@ DominantHueAnalyzer
         └──→ optional smoothing/deadband → 24-color ZoneFrame → C195 D0/A1 backend
 ```
 
-The screen preview stays screen-only on launch. It imports no HID backend until the user presses **Start sync**. While sync is active, each selected color is filtered with `ExponentialSmoother(alpha=0.2, deadband=3)`, repeated across all 24 zones, and passed to the direct C195 backend only when the filtered color changes. It does not use the profile-writing backend.
+The screen preview stays screen-only on launch. It imports no HID backend until the user presses **Start sync**. While sync is active, each selected color is filtered with `ExponentialSmoother(alpha=0.2, deadband=3)`, repeated across all 24 zones, and passed to the direct C195 backend only when the filtered color changes. The preview reasserts `D0` before each changed `A1` report; this follows related Gen10 controller guidance and remains unverified for this exact C195 keyboard. It does not use the profile-writing backend, and the UI reports a successful HIDAPI send rather than claiming the device acknowledged a visible change.
 
 ### Capture
 

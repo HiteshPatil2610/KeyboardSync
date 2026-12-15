@@ -22,6 +22,24 @@ class HueAnalysis:
     chromatic_coverage: float
     white_coverage: float
     kind: Literal["hue", "white", "average"]
+    dark_coverage: float = 0.0
+
+    @property
+    def brightness(self) -> float:
+        """Full output through 85% darkness, then linear dimming to 10%."""
+        return round(max(0.1, min(1.0, 1.0 - 6.0 * (self.dark_coverage - 0.85))), 6)
+
+    def keyboard_color(self, previous: RGB | None = None) -> RGB:
+        """Scale RGB together, retaining a visible hue on a fully black frame."""
+        color = self.color
+        if color == RGB(0, 0, 0):
+            color = previous or RGB(255, 255, 255)
+        channels = (color.red, color.green, color.blue)
+        peak = max(channels)
+        if not peak:
+            return RGB(26, 26, 26)
+        scale = max(self.brightness, 26 / peak)
+        return RGB(*(round(channel * scale) for channel in channels))
 
 
 class DominantHueAnalyzer:
@@ -93,6 +111,7 @@ class DominantHueAnalyzer:
         visible_count = 0
         chromatic_count = 0
         white_count = 0
+        dark_weight = 0
         total_red = total_green = total_blue = 0
 
         rgb_pixels = struct.iter_unpack("BBB", rgb_data)
@@ -113,6 +132,10 @@ class DominantHueAnalyzer:
             total_green += green
             total_blue += blue
             hue, saturation, value = hsv
+            # Count black and charcoal fully. Fade the contribution to zero
+            # by V=80 so small changes near the threshold don't toggle dimming.
+            if value < 80:
+                dark_weight += min(40, 80 - value)
             if value < self.min_value:
                 continue
             if saturation <= 16 and value >= 200:
@@ -140,6 +163,7 @@ class DominantHueAnalyzer:
 
         coverage = chromatic_count / visible_count
         white_coverage = white_count / visible_count
+        dark_coverage = dark_weight / (40 * visible_count)
         total_weight = sum(histogram) + white_weight
         if total_weight == 0:
             return HueAnalysis(
@@ -153,6 +177,7 @@ class DominantHueAnalyzer:
                 chromatic_coverage=coverage,
                 white_coverage=white_coverage,
                 kind="average",
+                dark_coverage=dark_coverage,
             )
 
         neighborhood = 1
@@ -179,6 +204,7 @@ class DominantHueAnalyzer:
                 chromatic_coverage=coverage,
                 white_coverage=white_coverage,
                 kind="white",
+                dark_coverage=dark_coverage,
             )
 
         contributors = [
@@ -215,6 +241,7 @@ class DominantHueAnalyzer:
             chromatic_coverage=coverage,
             white_coverage=white_coverage,
             kind="hue",
+            dark_coverage=dark_coverage,
         )
 
     @staticmethod

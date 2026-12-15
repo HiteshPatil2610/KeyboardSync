@@ -222,6 +222,11 @@ class ScreenColorPreview:
             font=self.font_note,
         )
         self.details_label.pack(anchor="w", pady=(9, 3))
+        self.brightness_label = tk.Label(
+            content, text="Dark area —  ·  Brightness —",
+            bg=BACKGROUND, fg=ACCENT, font=self.font_note,
+        )
+        self.brightness_label.pack(anchor="w", pady=(0, 3))
         self.status = tk.StringVar(
             value=f"Starting screen analysis · target {fps:g} fps..."
         )
@@ -322,7 +327,7 @@ class ScreenColorPreview:
                     coordinate_size=self.source_size,
                 )
                 self.frame_count += 1
-                self.latest_color = result.color
+                self.latest_color = result.keyboard_color(self.latest_color)
                 self.frame_starts.append(frame_started)
                 cutoff = frame_started - 1.0
                 while self.frame_starts and self.frame_starts[0] < cutoff:
@@ -333,7 +338,7 @@ class ScreenColorPreview:
                     if elapsed > 0:
                         actual_fps = (len(self.frame_starts) - 1) / elapsed
                 self._show_result(result, actual_fps)
-                self._sync_color(result.color)
+                self._sync_color(self.latest_color)
         except Exception as error:
             self.status.set(f"Preview error: {type(error).__name__}: {error}")
             self.status_label.configure(fg=ERROR)
@@ -359,6 +364,9 @@ class ScreenColorPreview:
             self.hue_label.configure(
                 text=f"Dominant hue: {_hue_name(result.hue_degrees)}"
             )
+        self.brightness_label.configure(
+            text=f"Dark area {result.dark_coverage:.1%}  ·  Brightness {result.brightness:.0%}"
+        )
         self.details_label.configure(
             text=(
                 f"Weight: {result.histogram_share:.0%}  ·  "

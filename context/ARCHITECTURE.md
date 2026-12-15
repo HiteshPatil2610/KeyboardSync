@@ -23,6 +23,7 @@ The preview opens [`lamp_array.py`](../src/keyboardsync/lamp_array.py) only on *
 - It scores 36 hue bins (10 degrees each) with weight `saturation² × value`, then combines the winning bin with its neighbors to reduce hue-boundary instability.
 - Bright, nearly unsaturated pixels are candidates for a separate white bin. If neither white nor a chromatic hue has a positive score, the analyzer returns the mean sampled RGB value.
 - The returned `HueAnalysis` includes a representative RGB color, dominant hue (when any), histogram share, chromatic coverage, white coverage, and a result kind.
+- `HueAnalysis.dark_coverage` counts HSV value ≤40 fully, 40–80 proportionally and ≥80 as zero. `keyboard_color` applies a linear multiplier from 100% at 85% darkness to 10% at 100%, with an RGB peak floor of 26. Black frames reuse the previous target hue or dim white. Smoothing follows this step.
 
 ### Preview UI and timing
 

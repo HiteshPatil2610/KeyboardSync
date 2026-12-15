@@ -11,6 +11,7 @@ Keep the utilities small, quick to open, and easy to understand. They use standa
 - Shows selected monitor and resolution, with the overlay excluded from the sample.
 - Displays the current color swatch, a plain-language color name, hex value, hue weight and color/white coverage.
 - Shows the rolling measured rate versus the target rate and an advancing frame counter.
+- Dark area shows weighted coverage and Brightness shows the target RGB multiplier. The swatch stays unscaled. Dimming starts above 85% darkness.
 - Defaults to monitor 1 and 30 frames/sec; Pause/Resume, Start/Stop sync, and Close controls are available, and Escape closes the app.
 - **Start sync** opens both C195 lighting interfaces and displays **SYNC ACTIVE**. Stop, Close and sync errors release control. Pause holds the last output and suspends monitoring.
 - **Sent** is the latest filtered output. **24/24 reported** is the most recent matching controller check. They can differ briefly on a moving screen because the check runs about once a second.

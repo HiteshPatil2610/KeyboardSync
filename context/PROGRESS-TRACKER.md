@@ -8,6 +8,8 @@ Check sustained visible tracking with the new uniform LampArray output on the Le
 
 ## Completed
 
+- Added adaptive dimming above 85% darkness with a 10% minimum. All 19 tests passed. A simulated overlay check transitioned from white at 85% darkness to a 40% target at 95%. Physical brightness remains to be judged visually.
+
 - Added a full-screen dominant hue preview with white detection and a neutral average fallback.
 - Added a live frame counter and an overlay mask so the preview does not sample its own swatch.
 - Added a Windows GDI sampler that scales the full 2560×1600 monitor directly to 64×36.

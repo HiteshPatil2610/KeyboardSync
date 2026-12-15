@@ -5,6 +5,7 @@ import unittest
 from PIL import Image, ImageDraw
 
 from keyboardsync.hue_analysis import DominantHueAnalyzer
+from keyboardsync.models import RGB
 
 
 class DominantHueAnalyzerTests(unittest.TestCase):
@@ -41,6 +42,33 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         self.assertEqual(result.color.hex, "#FFFFFF")
         self.assertEqual(result.histogram_share, 1.0)
         self.assertEqual(result.white_coverage, 1.0)
+
+    def test_dark_area_dims_white_only_above_85_percent(self) -> None:
+        for dark, percent in [(0,100), (80,100), (85,100), (86,94), (90,70), (95,40), (100,10)]:
+            with self.subTest(dark=dark):
+                image = Image.new("RGB", (10, 10))
+                image.putdata([(0, 0, 0)] * dark + [(255, 255, 255)] * (100 - dark))
+                result = self.analyzer.analyze(image)
+                self.assertEqual(result.dark_coverage, dark / 100)
+                self.assertEqual(result.brightness, percent / 100)
+                if dark < 100:
+                    self.assertEqual(result.color.hex, "#FFFFFF")
+                level = round(255 * result.brightness)
+                self.assertEqual(result.keyboard_color(), RGB(level, level, level))
+
+    def test_charcoal_dims_color_and_black_keeps_last_hue(self) -> None:
+        image = Image.new("RGB", (20, 10), (32, 32, 32))
+        image.paste((0, 100, 255), (0, 0, 1, 10))
+        result = self.analyzer.analyze(image)
+        self.assertEqual(result.keyboard_color(), RGB(0, 40, 102))
+        black = self.analyzer.analyze(Image.new("RGB", (10, 10)))
+        self.assertEqual(black.keyboard_color(result.keyboard_color()), RGB(0, 10, 26))
+
+    def test_dark_coverage_excludes_overlay_and_weights_gray(self) -> None:
+        image = Image.new("RGB", (20, 10), (60, 60, 60))
+        image.paste("black", (0, 0, 10, 10))
+        result = self.analyzer.analyze(image, (0, 0, 10, 10))
+        self.assertEqual(result.dark_coverage, 0.5)
 
     def test_white_wins_when_its_bright_area_is_larger(self) -> None:
         image = Image.new("RGB", (100, 100), "white")

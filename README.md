@@ -107,6 +107,8 @@ The overlay window is masked out of its own sample so the displayed swatch canno
 
 **Start sync** opens the C195 control and LampArray interfaces, requests temporary control once and sends the filtered color when it changes. **Sent** shows that output. **24/24 reported** shows the last matching controller readback. It updates about once per second, so its color can trail the latest frame. If the zones disagree or stop following recent updates, sync stops with an error. **Stop sync** and **Close** return control to firmware. The preview never saves a profile.
 
+**Dark area** counts black and charcoal pixels, gradually reducing their contribution for lighter grays. **Brightness** shows the target RGB multiplier. It stays at 100% through 85% dark coverage, drops to 70% at 90%, 40% at 95% and 10% at 100%. The swatch shows the original selection. A black frame keeps the previous hue at minimum output, defaulting to dim white on startup. Smoothing and the RGB deadband can cause small differences from the target. The saved brightness setting stays unchanged.
+
 You can also start it from a terminal with `.venv\Scripts\python.exe -m keyboardsync.preview`. Add `--monitor 2` for another monitor or `--fps 5` for a slower update rate.
 
 For a shared full-screen color instead of sampling only the bottom band:

@@ -8,7 +8,7 @@ Check sustained visible tracking with the new uniform LampArray output on the Le
 
 ## Completed
 
-- Added adaptive dimming above 85% darkness with a 10% minimum. All 19 tests passed. A simulated overlay check transitioned from white at 85% darkness to a 40% target at 95%. Physical brightness remains to be judged visually.
+- Corrected brightness to stay at 10% for 85–100% darkness and 100% for 0–10% darkness, with a linear transition. All 19 tests passed. Simulated preview output rose from #1A1A1A to #FFFFFF as darkness fell from 85% to 10%.
 
 - Added a full-screen dominant hue preview with white detection and a neutral average fallback.
 - Added a live frame counter and an overlay mask so the preview does not sample its own swatch.

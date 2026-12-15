@@ -26,8 +26,13 @@ class HueAnalysis:
 
     @property
     def brightness(self) -> float:
-        """Full output through 85% darkness, then linear dimming to 10%."""
-        return round(max(0.1, min(1.0, 1.0 - 6.0 * (self.dark_coverage - 0.85))), 6)
+        """Full through 10% darkness, linear fade to 10% at 85% darkness."""
+        if self.dark_coverage <= 0.10:
+            return 1.0
+        if self.dark_coverage >= 0.85:
+            return 0.10
+        fraction = (self.dark_coverage - 0.10) / (0.85 - 0.10)
+        return round(1.0 - 0.90 * fraction, 6)
 
     def keyboard_color(self, previous: RGB | None = None) -> RGB:
         """Scale RGB together, retaining a visible hue on a fully black frame."""

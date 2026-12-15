@@ -43,14 +43,17 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         self.assertEqual(result.histogram_share, 1.0)
         self.assertEqual(result.white_coverage, 1.0)
 
-    def test_dark_area_dims_white_only_above_85_percent(self) -> None:
-        for dark, percent in [(0,100), (80,100), (85,100), (86,94), (90,70), (95,40), (100,10)]:
+    def test_dark_area_dims_white_between_10_and_85_percent(self) -> None:
+        for dark, percent in [
+            (0, 100), (5, 100), (10, 100), (11, 98.8), (25, 82),
+            (50, 52), (75, 22), (84, 11.2), (85, 10), (90, 10), (100, 10),
+        ]:
             with self.subTest(dark=dark):
                 image = Image.new("RGB", (10, 10))
                 image.putdata([(0, 0, 0)] * dark + [(255, 255, 255)] * (100 - dark))
                 result = self.analyzer.analyze(image)
                 self.assertEqual(result.dark_coverage, dark / 100)
-                self.assertEqual(result.brightness, percent / 100)
+                self.assertAlmostEqual(result.brightness, percent / 100)
                 if dark < 100:
                     self.assertEqual(result.color.hex, "#FFFFFF")
                 level = round(255 * result.brightness)
@@ -60,7 +63,7 @@ class DominantHueAnalyzerTests(unittest.TestCase):
         image = Image.new("RGB", (20, 10), (32, 32, 32))
         image.paste((0, 100, 255), (0, 0, 1, 10))
         result = self.analyzer.analyze(image)
-        self.assertEqual(result.keyboard_color(), RGB(0, 40, 102))
+        self.assertEqual(result.keyboard_color(), RGB(0, 10, 26))
         black = self.analyzer.analyze(Image.new("RGB", (10, 10)))
         self.assertEqual(black.keyboard_color(result.keyboard_color()), RGB(0, 10, 26))
 

@@ -118,6 +118,12 @@ Double-click **Open-KeyboardSync-Zone-Picker.bat**. This separate window control
 
 The layout is temporary. Reset layout clears the editor. Apply again to show the original colors. No saved keyboard profile is edited.
 
+### Screen sync by zone
+
+Stop sync in the separate Screen Preview first. In Zone Picker choose **Start screen sync**. Each numbered zone follows its own strip of the bottom 12.5% of monitor 1, from left to right. The picker continues in the tray. **Freeze** stops capture and holds the colors for editing. **Stop screen sync** releases the keyboard.
+
+Each strip uses the dominant hue and white detection from the full-screen app. This mode always scales the strongest RGB channel to 255, including during transitions. Black strips keep their previous color and start white. The keyboard's saved brightness setting stays unchanged. Adaptive dimming remains exclusive to Screen Preview.
+
 ### One-click lighting presets
 
 Stop screen sync first. Click a preset in the zone picker to immediately replace all 24 colors. Wave moves a rainbow across the keyboard, Random fades each zone through changing colors, Comet sweeps a bright tail across the keys, Ocean blends blue and turquoise, and Pulse gently brightens and dims a violet gradient. Rainbow and Shuffle stay still. Each click on Shuffle creates a new layout.

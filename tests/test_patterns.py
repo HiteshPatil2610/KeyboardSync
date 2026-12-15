@@ -27,7 +27,7 @@ class PatternTests(unittest.TestCase):
         picker.root = Mock()
         picker.refresh = Mock()
         picker.device = device = Mock()
-        picker.effect = picker.timer = None
+        picker.effect = picker.timer = picker.screen = None
         picker.layout = [None] * 24
         picker.history = []
         picker.selected = set()

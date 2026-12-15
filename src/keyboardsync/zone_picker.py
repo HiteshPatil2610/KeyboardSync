@@ -13,6 +13,7 @@ from keyboardsync.lamp_array import LegionC195LampArray
 from keyboardsync.models import RGB
 from keyboardsync.patterns import ANIMATED, STATIC, pattern
 from keyboardsync.tray import run_window
+from keyboardsync.zone_sync import ZoneSync
 
 BG = "#101820"
 PANEL = "#233342"
@@ -30,6 +31,7 @@ class ZonePicker:
         self.selected: set[int] = set()
         self.history: list[list[RGB | None]] = []
         self.effect = None
+        self.screen = None
         self.timer = None
         self.recent = deque(maxlen=5)
         root.title("KeyboardSync · Zone picker")
@@ -63,14 +65,18 @@ class ZonePicker:
         tk.Label(root, text="Select zones, then choose a color. Repeat for each group and apply together.",
                  bg=BG, fg=MUTED, font=self.body).pack(anchor="w", pady=(4, 0))
 
-        effects = row(16)
+        sync = row(14)
+        self.sync_button = button(sync, "Start screen sync", self.toggle_screen, ACCENT, BG)
+        tk.Label(sync, text="Bottom 12.5%   ·   24 independent zones   ·   Max brightness",
+                 font=self.body, fg=MUTED, bg=BG).pack(side="left", padx=6)
+        effects = row(12)
         self.presets = {}
         for name in (*ANIMATED, *STATIC):
             self.presets[name] = button(
                 effects, name, lambda n=name: self.play(n), "#29465B" if name in ANIMATED else PANEL
             )
         self.freeze_button = button(effects, "Freeze", self.freeze, side="right")
-        tk.Label(root, text="Stop screen sync first. Presets apply immediately. Rainbow and Shuffle are static.",
+        tk.Label(root, text="Presets replace zone sync immediately. Rainbow and Shuffle are static.",
                  font=self.body, fg=MUTED, bg=BG).pack(anchor="w", pady=(5, 0))
         tools = row(18)
         self.counter = tk.Label(tools, bg=BG, fg=INK, font=self.bold)
@@ -103,9 +109,10 @@ class ZonePicker:
         button(actions, "Reset layout", self.reset)
         self.apply_button = button(actions, "Apply to keyboard", self.apply, ACCENT, BG, "right")
         self.release_button = button(actions, "Release keyboard", self.release, side="right")
-        self.refresh("Stop screen sync before applying. Use the tray menu to quit on Windows.")
+        self.refresh("Stop sync in Screen Preview before using this picker.")
 
     def refresh(self, message=None, error=False):
+        self.sync_button.configure(text="Stop screen sync" if self.screen else "Start screen sync")
         self.freeze_button.configure(state="normal" if self.effect else "disabled")
         self.counter.configure(text=f"{len(self.selected)} selected")
         for i, tile in enumerate(self.tiles):
@@ -129,21 +136,35 @@ class ZonePicker:
         if self.timer is not None:
             self.root.after_cancel(self.timer)
             self.timer = None
+        if self.screen is not None:
+            self.screen.close()
+            self.screen = None
         if self.effect:
             self.effect = None
             self.refresh("Pattern frozen. Edit this frame or choose another preset.")
+
+    def toggle_screen(self):
+        if self.screen:
+            self.release()
+        else:
+            self.play("Screen sync")
 
     def play(self, name):
         self.freeze()
         self.history.append(self.layout.copy())
         self.selected.clear()
         self.seed = random.randrange(2**32)
-        colors = pattern(name, 0, self.seed)
-        self.layout = list(colors)
         try:
+            if name == "Screen sync":
+                self.screen = ZoneSync()
+                self.screen.start()
+                colors = self.screen.sample(self.root)
+            else:
+                colors = pattern(name, 0, self.seed)
             if self.device is None:
                 self.device = LegionC195LampArray()
             self.device.apply_zones(colors)
+            self.layout = list(colors)
         except Exception as error:
             if self.release():
                 self.refresh(f"Could not start {name} · {error}", True)
@@ -156,8 +177,9 @@ class ZonePicker:
         self.next_check = self.started + 1
         self.recent.clear()
         self.recent.append(colors)
-        self.refresh(f"{name} playing · Freeze to hold a frame or edit zones.")
-        self.timer = self.root.after(80, self.tick)
+        self.refresh("Live · Monitor 1 · Full RGB output · Freeze to hold the current colors."
+                     if self.screen else f"{name} playing · Freeze to hold a frame or edit zones.")
+        self.timer = self.root.after(33 if self.screen else 80, self.tick)
 
     def tick(self):
         self.timer = None
@@ -169,16 +191,21 @@ class ZonePicker:
                 if self.device.read_zones() not in self.recent:
                     raise RuntimeError("Keyboard no longer matches the pattern")
                 self.next_check = now + 1
-            colors = pattern(self.effect, now - self.started, self.seed)
-            self.device.write_zones(colors)
+            colors = (self.screen.sample(self.root) if self.screen else
+                      pattern(self.effect, now - self.started, self.seed))
+            if not self.screen or colors != self.recent[-1]:
+                self.device.write_zones(colors)
+                self.layout = list(colors)
             self.recent.append(colors)
-            self.layout = list(colors)
             if self.root.winfo_viewable():
                 self.refresh()
-            self.timer = self.root.after(80, self.tick)
+            delay = 80
+            if self.screen:
+                delay = max(1, round(1000 * (1 / 30 - (time.monotonic() - now))))
+            self.timer = self.root.after(delay, self.tick)
         except Exception as error:
             if self.release():
-                self.refresh(f"Pattern stopped · {error}", True)
+                self.refresh(f"Lighting stopped · {error}", True)
 
     def select(self, indices):
         self.freeze()
@@ -228,7 +255,7 @@ class ZonePicker:
     def apply(self):
         self.freeze()
         if self.device is None and not messagebox.askokcancel(
-            "Apply zone colors", "Stop screen sync first to avoid competing lighting updates.\n\n"
+            "Apply zone colors", "Stop sync in Screen Preview first.\n\n"
             "Apply these colors until you release the keyboard or quit the app?",
             parent=self.root,
         ):
@@ -267,6 +294,8 @@ def main():
     try:
         run_window(root, "Zone Picker", picker.close)
     finally:
+        if picker.screen:
+            picker.screen.close()
         if picker.device:
             picker.device.close()
 

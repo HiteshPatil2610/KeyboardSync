@@ -19,7 +19,7 @@ The current requirements are:
 - Keep the preview screen-only on launch.
 - The user has now asked to sync the selected color to the keyboard. Add an explicit Start/Stop control that applies one shared, filtered color to all 24 zones. Do not write to a saved profile from this feature.
 
-The original 24-cell bottom-band idea remains a possible later enhancement unless the user changes the screen-analysis rule.
+Zone Picker now has a separate 24-cell bottom-band mode. Always use maximum RGB output in that mode. Keep the adaptive brightness curve in the full-screen app only.
 
 ## Product and implementation preferences
 

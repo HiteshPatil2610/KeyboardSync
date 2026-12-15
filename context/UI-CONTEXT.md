@@ -27,6 +27,8 @@ The sampled color is deliberately unsmoothed in this diagnostic view so the user
 
 ## Zone picker
 
+**Start screen sync** maps the bottom 12.5% of monitor 1 to 24 distinct zones at maximum RGB output. **Stop screen sync** releases the keyboard. Freeze keeps the frame for editing. Starting a preset ends screen capture.
+
 `Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. X or Escape hides the window to the Windows tray. Release and Quit return firmware control without changing a profile.
 
 The preset row applies a whole-keyboard layout immediately. Wave, Random, Comet, Ocean and Pulse animate. Rainbow and Shuffle are static. Freeze or select a zone to edit a snapshot. Release cancels the timer and returns keyboard control.

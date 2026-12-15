@@ -4,9 +4,11 @@ Last updated: 2026-12-15
 
 ## Current phase
 
-Keep the working full-screen sync intact and test the separate manual 24-zone picker.
+Keep adaptive full-screen sync separate from the Zone Picker's full-output strip mapping.
 
 ## Completed
+
+- Added Zone Picker screen sync. All 35 tests passed. Real bottom-edge capture with simulated keyboard output processed 43 frames in 1.5 seconds. Verify physical strip alignment visually.
 
 - Added tray support for both live tools with reopen-on-relaunch and a shared keyboard ownership guard. All 30 tests passed. Windows tray checks used real Tk and pystray with simulated lighting output.
 
@@ -47,4 +49,4 @@ The user confirmed full-screen brightness sync works. The manual editor uses tem
 
 1. Compare the overlay swatch, latest sent color, last 24-zone check and visible lighting on a changing screen.
 2. If the preview stops, record the exact error. Check for competing lighting software before changing the protocol.
-3. Check physical orientation using individual zone selections. Automatic per-zone screen mapping remains separate future work.
+3. Check physical alignment using colored blocks at the bottom of the screen.

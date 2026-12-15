@@ -36,6 +36,10 @@ Windows launchers use pythonw. `tray.py` runs pystray on a separate thread and d
 - This uses Microsoft's `timeBeginPeriod` / `timeEndPeriod` pair. Windows 10 version 2004 and later scopes the resolution request to the calling process; Windows documentation notes potential power/scheduling cost and that Windows 11 may not guarantee the higher resolution while the window is hidden or minimized. See [Microsoft's `timeBeginPeriod` reference](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod).
 - The overlay labels itself **SCREEN ONLY** until sync starts. The swatch reflects each analyzed frame directly; smoothing applies only to keyboard output.
 
+## Zone Picker screen sync
+
+`zone_sync.py` captures only the bottom eighth of monitor 1 with GDI, scaled to 288×12. Each 12×12 sample uses its own hue histogram. RGB normalization before and after smoothing keeps every peak at 255. Black holds the last output or white at startup. The picker targets 30 Hz, skips identical writes and uses the same readback and release path as the animated presets. Freeze closes capture while holding the last layout.
+
 ## Manual zone output
 
 `zone_picker.py` edits a list of 24 optional colors. On Apply, `LegionC195LampArray.apply_zones` fills unassigned entries from the pre-handoff readback, groups adjacent matching colors into inclusive LampArray ranges, commits the last range and verifies each zone. The uniform preview keeps its separate send and monitoring methods.

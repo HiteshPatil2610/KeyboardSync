@@ -25,9 +25,13 @@ The preview opens [`lamp_array.py`](../src/keyboardsync/lamp_array.py) only on *
 - The returned `HueAnalysis` includes a representative RGB color, dominant hue (when any), histogram share, chromatic coverage, white coverage, and a result kind.
 - `HueAnalysis.dark_coverage` counts HSV value ≤40 fully, 40–80 proportionally and ≥80 as zero. `keyboard_color` applies a linear multiplier from 100% at 10% darkness to 10% at 85% darkness, clamped at both ends, with an RGB peak floor of 26. Black frames reuse the previous target hue or dim white. Smoothing follows this step.
 
+### Windows tray lifecycle
+
+Windows launchers use pythonw. `tray.py` runs pystray on a separate thread and dispatches Open and Quit through a queue polled by Tk. X and Escape withdraw the window. While hidden, active capture uses the entire screen without the overlay mask. Idle capture sleeps. Zone effects continue until release or quit. `windows_event.py` provides a named event per tool for relaunch and a shared ownership handle to prevent simultaneous LampArray writers.
+
 ### Preview UI and timing
 
-- [`src/keyboardsync/preview.py`](../src/keyboardsync/preview.py) owns the always-on-top overlay, excludes its own window from sampling, exposes Pause, Start/Stop sync, and Close controls, and shows the color and rolling measured capture rate.
+- [`src/keyboardsync/preview.py`](../src/keyboardsync/preview.py) owns the always-on-top overlay, excludes its own window from sampling, exposes Pause, Start/Stop sync, and Quit controls, and shows the color and rolling measured capture rate.
 - On Windows it targets 30 frames/sec by default. The scheduler subtracts the work time from each frame period and requests 1 ms timer resolution while the preview is open, releasing the request on exit. The GDI capture makes the target feasible on the user's 2560×1600 display.
 - This uses Microsoft's `timeBeginPeriod` / `timeEndPeriod` pair. Windows 10 version 2004 and later scopes the resolution request to the calling process; Windows documentation notes potential power/scheduling cost and that Windows 11 may not guarantee the higher resolution while the window is hidden or minimized. See [Microsoft's `timeBeginPeriod` reference](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod).
 - The overlay labels itself **SCREEN ONLY** until sync starts. The swatch reflects each analyzed frame directly; smoothing applies only to keyboard output.

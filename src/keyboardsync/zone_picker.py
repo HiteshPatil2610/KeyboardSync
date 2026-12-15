@@ -12,6 +12,7 @@ from keyboardsync.gui import PRESETS, _label_color
 from keyboardsync.lamp_array import LegionC195LampArray
 from keyboardsync.models import RGB
 from keyboardsync.patterns import ANIMATED, STATIC, pattern
+from keyboardsync.tray import run_window
 
 BG = "#101820"
 PANEL = "#233342"
@@ -102,7 +103,7 @@ class ZonePicker:
         button(actions, "Reset layout", self.reset)
         self.apply_button = button(actions, "Apply to keyboard", self.apply, ACCENT, BG, "right")
         self.release_button = button(actions, "Release keyboard", self.release, side="right")
-        self.refresh("Stop screen sync before applying. Closing this window restores firmware control.")
+        self.refresh("Stop screen sync before applying. Use the tray menu to quit on Windows.")
 
     def refresh(self, message=None, error=False):
         self.freeze_button.configure(state="normal" if self.effect else "disabled")
@@ -172,7 +173,8 @@ class ZonePicker:
             self.device.write_zones(colors)
             self.recent.append(colors)
             self.layout = list(colors)
-            self.refresh()
+            if self.root.winfo_viewable():
+                self.refresh()
             self.timer = self.root.after(80, self.tick)
         except Exception as error:
             if self.release():
@@ -227,7 +229,7 @@ class ZonePicker:
         self.freeze()
         if self.device is None and not messagebox.askokcancel(
             "Apply zone colors", "Stop screen sync first to avoid competing lighting updates.\n\n"
-            "Apply these colors until you release the keyboard or close this window?",
+            "Apply these colors until you release the keyboard or quit the app?",
             parent=self.root,
         ):
             return
@@ -239,7 +241,7 @@ class ZonePicker:
             if self.release():
                 self.refresh(f"Could not apply layout · {error}", True)
             return
-        self.refresh("All 24 zones matched. Keep this window open to hold the colors.")
+        self.refresh("All 24 zones matched. Release the keyboard or quit to restore firmware control.")
 
     def release(self):
         self.freeze()
@@ -254,15 +256,16 @@ class ZonePicker:
         return True
 
     def close(self):
-        if self.release():
-            self.root.destroy()
+        if not self.release():
+            messagebox.showwarning("KeyboardSync", self.status.cget("text"), parent=self.root)
+        self.root.destroy()
 
 
 def main():
     root = tk.Tk()
     picker = ZonePicker(root)
     try:
-        root.mainloop()
+        run_window(root, "Zone Picker", picker.close)
     finally:
         if picker.device:
             picker.device.close()

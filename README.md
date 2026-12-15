@@ -4,6 +4,14 @@ KeyboardSync is a modular screen-to-keyboard color prototype for Windows. It is 
 
 For live full-screen sync, double-click **Open-KeyboardSync-Screen-Preview.bat** after setup and press **Start sync**. The preview targets 30 fps and applies one smoothed color to all 24 zones. It includes white. **Stop sync** releases control to the keyboard. Starting the preview alone leaves the keyboard untouched.
 
+## Windows system tray
+
+Close **Screen Preview** or **Zone Picker** with **X** or **Esc** to hide it while active lighting continues. The screen icon is blue and the zone icon has four colored bars. Check the **^** overflow menu beside the clock if the icon is hidden. Click the icon or run the same launcher again to reopen the window. Right-click the icon and choose **Quit** for that app to stop its lighting and release control.
+
+Only one of these apps can control the keyboard at a time. Stop sync or release the keyboard before switching. Hidden Screen Preview stops capturing when sync is off. The separate saved-profile Color Picker still exits normally.
+
+When updating an older installation, run `.venv\Scripts\python.exe -m pip install -e ".[hid]"` once for tray support. The launchers use windowed Python. If the tray cannot start, the app shows a warning and closing it quits.
+
 ## What it does today
 
 - Captures one selected monitor.
@@ -106,7 +114,7 @@ Double-click **Open-KeyboardSync-Zone-Picker.bat**. This separate window control
 1. Select individual numbered strips or use Left, Center, Right or All.
 2. Choose a preset, Custom or Off. The selection clears so you can paint another group. Undo reverses the last edit.
 3. Stop any running screen sync, then press **Apply to keyboard**. Untouched zones keep the colors read when control started. The picker checks each zone against the requested layout.
-4. Leave the window open to hold the colors. **Release keyboard** or Close returns control to firmware. You can then start screen sync again.
+4. Use **Release keyboard** or **Quit Zone Picker** to return control to firmware. You can then start screen sync again.
 
 The layout is temporary. Reset layout clears the editor. Apply again to show the original colors. No saved keyboard profile is edited.
 
@@ -120,9 +128,9 @@ Stop screen sync first. Click a preset in the zone picker to immediately replace
 
 Double-click `Open-KeyboardSync-Screen-Preview.bat` to open a small always-on-top preview. It samples the complete selected monitor and ranks 10-degree hue bins by saturation-squared times brightness. The Windows capture path scales the monitor into a 64×36 analysis image; other capture paths analyze at up to 96×54. The winning hue and its neighboring bins are averaged into a representative screen color. Bright near-white pixels vote in a separate white bin, so white can be selected when it dominates the screen; mid-gray and very dark pixels do not vote. If neither a clear hue nor white dominates, the preview falls back to the sampled average. The preview shows each frame's measurement directly for easy comparison.
 
-The overlay window is masked out of its own sample so the displayed swatch cannot feed back into the detected color. It shows the selected hex color, histogram weight, color and white coverage, measured rate, and frame counter. On Windows it uses GDI to sample at 64×36, requests 1 ms timer resolution while open, and targets 30 fps. The timer request is released when the preview closes. Press **Pause** to hold screen analysis.
+The overlay window is masked out of its own sample so the displayed swatch cannot feed back into the detected color. It shows the selected hex color, histogram weight, color and white coverage, measured rate, and frame counter. On Windows it uses GDI to sample at 64×36, requests 1 ms timer resolution while open, and targets 30 fps. The timer request is released when the preview quits. Press **Pause** to hold screen analysis.
 
-**Start sync** opens the C195 control and LampArray interfaces, requests temporary control once and sends the filtered color when it changes. **Sent** shows that output. **24/24 reported** shows the last matching controller readback. It updates about once per second, so its color can trail the latest frame. If the zones disagree or stop following recent updates, sync stops with an error. **Stop sync** and **Close** return control to firmware. The preview never saves a profile.
+**Start sync** opens the C195 control and LampArray interfaces, requests temporary control once and sends the filtered color when it changes. **Sent** shows that output. **24/24 reported** shows the last matching controller readback. It updates about once per second, so its color can trail the latest frame. If the zones disagree or stop following recent updates, sync stops with an error. **Stop sync** and **Quit** return control to firmware. The preview never saves a profile.
 
 **Dark area** counts black and charcoal pixels, gradually reducing their contribution for lighter grays. **Brightness** shows the target RGB multiplier. It stays at 100% for 0–10% darkness, decreases linearly to 10% at 85% darkness and stays at 10% through full black. The swatch shows the original selection. A black frame keeps the previous hue at minimum output, defaulting to dim white on startup. Smoothing and the RGB deadband can cause small differences from the target. The saved brightness setting stays unchanged.
 

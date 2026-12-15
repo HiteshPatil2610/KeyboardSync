@@ -8,6 +8,8 @@ Keep the working full-screen sync intact and test the separate manual 24-zone pi
 
 ## Completed
 
+- Added tray support for both live tools with reopen-on-relaunch and a shared keyboard ownership guard. All 30 tests passed. Windows tray checks used real Tk and pystray with simulated lighting output.
+
 - Added seven one-click presets and Freeze to the zone picker. All 26 automated tests passed. All seven buttons were exercised with simulated HID. Sustained animated output on hardware still needs visual verification.
 
 - Added the standalone zone picker. All 22 tests passed. On the C195, zones 1–8 reported red, 9–16 green and 17–24 blue at 180 ms and again 1.5 seconds later. Release restored red across all zones with profile 5 and brightness 9 unchanged.

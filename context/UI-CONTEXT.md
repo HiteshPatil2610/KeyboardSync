@@ -12,8 +12,8 @@ Keep the utilities small, quick to open, and easy to understand. They use standa
 - Displays the current color swatch, a plain-language color name, hex value, hue weight and color/white coverage.
 - Shows the rolling measured rate versus the target rate and an advancing frame counter.
 - Dark area shows weighted coverage and Brightness shows the target RGB multiplier. The swatch stays unscaled. Dimming starts above 10% darkness and reaches minimum brightness at 85% darkness.
-- Defaults to monitor 1 and 30 frames/sec; Pause/Resume, Start/Stop sync, and Close controls are available, and Escape closes the app.
-- **Start sync** opens both C195 lighting interfaces and displays **SYNC ACTIVE**. Stop, Close and sync errors release control. Pause holds the last output and suspends monitoring.
+- Defaults to monitor 1 and 30 frames/sec. On Windows X and Escape hide the preview to the tray. Use Quit to exit.
+- **Start sync** opens both C195 lighting interfaces and displays **SYNC ACTIVE**. Stop, Quit and sync errors release control. Pause holds the last output and suspends monitoring.
 - **Sent** is the latest filtered output. **24/24 reported** is the most recent matching controller check. They can differ briefly on a moving screen because the check runs about once a second.
 - If a readback disagrees with recent output, the preview returns to **SCREEN ONLY** and shows the error. Only the user can confirm how the LEDs look.
 
@@ -27,7 +27,7 @@ The sampled color is deliberately unsmoothed in this diagnostic view so the user
 
 ## Zone picker
 
-`Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. Keep the window open to hold colors. Release and Close return firmware control without changing a profile.
+`Open-KeyboardSync-Zone-Picker.bat` opens a separate manual editor. Numbered strips toggle selection and group buttons replace it. Color choices paint the selection locally and clear it. Stop screen sync before Apply. X or Escape hides the window to the Windows tray. Release and Quit return firmware control without changing a profile.
 
 The preset row applies a whole-keyboard layout immediately. Wave, Random, Comet, Ocean and Pulse animate. Rainbow and Shuffle are static. Freeze or select a zone to edit a snapshot. Release cancels the timer and returns keyboard control.
 

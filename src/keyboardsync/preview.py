@@ -18,6 +18,7 @@ from keyboardsync.hue_analysis import DominantHueAnalyzer, HueAnalysis
 from keyboardsync.models import RGB, ZoneFrame
 from keyboardsync.preview_capture import GdiPreviewCapture
 from keyboardsync.smoothing import ExponentialSmoother
+from keyboardsync.tray import run_window
 
 
 BACKGROUND = "#101820"
@@ -283,7 +284,7 @@ class ScreenColorPreview:
         self.sync_button.pack(side="left", padx=(7, 0))
         tk.Button(
             controls,
-            text="Close",
+            text="Quit",
             command=self.close,
             bg=SURFACE,
             fg=TEXT,
@@ -300,7 +301,9 @@ class ScreenColorPreview:
         top = max(0, self.monitor["top"] + 54)
         return f"+{left}+{top}"
 
-    def _overlay_rect(self) -> tuple[int, int, int, int]:
+    def _overlay_rect(self) -> tuple[int, int, int, int] | None:
+        if not self.root.winfo_viewable():
+            return None
         left, top, right, bottom = _native_window_bounds(self.root)
         monitor_left = self.monitor["left"]
         monitor_top = self.monitor["top"]
@@ -319,7 +322,7 @@ class ScreenColorPreview:
             return
         frame_started = time.perf_counter()
         try:
-            if not self.paused:
+            if not self.paused and (self.keyboard_backend is not None or self.root.winfo_viewable()):
                 image = self.capture.grab()
                 result = self.analyzer.analyze(
                     image,
@@ -337,7 +340,8 @@ class ScreenColorPreview:
                     elapsed = self.frame_starts[-1] - self.frame_starts[0]
                     if elapsed > 0:
                         actual_fps = (len(self.frame_starts) - 1) / elapsed
-                self._show_result(result, actual_fps)
+                if self.root.winfo_viewable():
+                    self._show_result(result, actual_fps)
                 self._sync_color(self.latest_color)
         except Exception as error:
             self.status.set(f"Preview error: {type(error).__name__}: {error}")
@@ -348,7 +352,8 @@ class ScreenColorPreview:
         finally:
             if not self.closed:
                 elapsed = time.perf_counter() - frame_started
-                delay_ms = max(1, round((self.frame_period - elapsed) * 1000))
+                idle = self.paused or (self.keyboard_backend is None and not self.root.winfo_viewable())
+                delay_ms = 150 if idle else max(1, round((self.frame_period - elapsed) * 1000))
                 self.root.after(delay_ms, self._update_preview)
 
     def _show_result(self, result: HueAnalysis, actual_fps: float) -> None:
@@ -539,7 +544,7 @@ def main() -> int:
             )
             try:
                 preview.start()
-                root.mainloop()
+                run_window(root, "Screen Preview", preview.close)
             finally:
                 # Ctrl+C or root.quit() can skip the window close callback.
                 if preview.keyboard_backend is not None:

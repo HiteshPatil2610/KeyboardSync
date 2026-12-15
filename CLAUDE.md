@@ -4,7 +4,7 @@ Before making changes, read [`context/README.md`](context/README.md), then the p
 
 ## Current user goal
 
-The full-screen preview connects one dominant color to the Lenovo Legion Pro 5 16AFR10 keyboard. Keep preview launch screen-only. Open the C195 control and LampArray interfaces only after **Start sync**. Release both on Stop, Close or failure. Never update a saved profile from this preview.
+The full-screen preview connects one dominant color to the Lenovo Legion Pro 5 16AFR10 keyboard. Keep preview launch screen-only. Open the C195 control and LampArray interfaces only after **Start sync**. Release both on Stop, Quit or failure. Never update a saved profile from this preview. Windows X and Escape hide both live tools to the tray. Preserve active output while hidden.
 
 ## Project constraints
 

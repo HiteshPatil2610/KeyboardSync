@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import struct
 import sys
 import time
@@ -11,6 +12,7 @@ from typing import Any
 
 from keyboardsync.backend import LegionC195HIDBackend as C195
 from keyboardsync.models import RGB, ZoneFrame
+from keyboardsync.windows_event import Instance
 
 
 def _write(device: Any, report: bytes) -> None:
@@ -53,6 +55,12 @@ class LegionC195LampArray:
         self._next_check = 0.0
         self._closed = False
         with ExitStack() as setup:
+            # A hidden preview and a visible zone editor must never compete.
+            if os.name == "nt":
+                owner = Instance("LampArray")
+                setup.callback(owner.close)
+                if owner.exists:
+                    raise RuntimeError("Keyboard busy. Stop sync or release it in the other tray app.")
             self._control = hid.device()
             setup.callback(self._control.close)
             self._control.open_path(control_path)

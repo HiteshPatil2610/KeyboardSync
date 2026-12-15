@@ -15,7 +15,7 @@
 - The saved-profile `0xCB` path is separate and can alter the chosen saved profile. It is capped at 2 FPS and requires explicit confirmation flags and a profile ID.
 - The manual picker writes a persistent profile. The user reported it works. The preview now requests temporary control once per session and uses only LampArray range updates for color.
 - The updated preview sent `#158EDD` from a test image. All zones reported `#158EDD`. On Stop they returned to `#FF0000` with profile 5 and brightness 9 unchanged. The user still needs to judge long-running visual stability.
-- **Start sync** is opt-in. On Stop, Close or a sync failure, send LampArray `06 01` then Lenovo `07 AA 01 00 01`. A forced kill can interrupt cleanup.
+- **Start sync** is opt-in. On Stop, Quit or a sync failure, send LampArray `06 01` then Lenovo `07 AA 01 00 01`. A forced kill can interrupt cleanup.
 
 ## Safe assumptions for handoff
 

@@ -34,6 +34,10 @@ def response(color):
 
 class LampArrayTests(unittest.TestCase):
     def setUp(self):
+        platform = self.enterContext(patch("keyboardsync.lamp_array.os"))
+        platform.name = "nt"
+        self.owner = self.enterContext(patch("keyboardsync.lamp_array.Instance")).return_value
+        self.owner.exists = False
         self.control = Mock()
         self.lamps = Mock()
         self.reports = []
@@ -68,6 +72,13 @@ class LampArrayTests(unittest.TestCase):
         device = LegionC195LampArray()
         self.addCleanup(device.close)
         return device
+
+    def test_background_owner_blocks_second_writer(self):
+        self.owner.exists = True
+        with self.assertRaisesRegex(RuntimeError, "Keyboard busy"):
+            self.connect()
+        self.hid.device.assert_not_called()
+        self.owner.close.assert_called_once()
 
     def test_single_handoff_two_colors_and_ordered_release(self):
         device = self.connect()

@@ -4,13 +4,13 @@ Before making changes, read [`context/README.md`](context/README.md), then the p
 
 ## Current user goal
 
-The active phase connects the dominant screen color to the Lenovo Legion Pro 5 16AFR10 keyboard. Keep preview launch screen-only. Open the C195 HID interface only after the user presses **Start sync**; Stop and Close should attempt to return control to firmware lighting. Never update a saved profile from this preview.
+The full-screen preview connects one dominant color to the Lenovo Legion Pro 5 16AFR10 keyboard. Keep preview launch screen-only. Open the C195 control and LampArray interfaces only after **Start sync**. Release both on Stop, Close or failure. Never update a saved profile from this preview.
 
 ## Project constraints
 
 - Keep the app lightweight. It is Python with Tkinter, Pillow, MSS, and Windows `ctypes`; avoid adding large UI or image-processing dependencies without a clear need.
 - Preserve the separate boundaries between screen capture, color analysis, policies, UI, and device output.
-- Treat the C195 `D0/A1` stream and saved-profile `0xCB` behavior according to [`docs/DEVICE-PROTOCOL.md`](docs/DEVICE-PROTOCOL.md). Clearly distinguish captured or user-observed behavior from hardware behavior that remains unverified.
+- See [`docs/DEVICE-PROTOCOL.md`](docs/DEVICE-PROTOCOL.md) for the verified C195 handoff, range writes, and zone readback. The legacy `D0/A1` CLI experiment failed the color check. Keep `0xCB` profile writes separate.
 - Keep keyboard output opt-in. Never open HID or send reports automatically when the preview starts.
 - Update the relevant `context/` handoff files after significant architecture, UI, device, or progress changes.
 

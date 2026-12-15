@@ -5,7 +5,7 @@
 - Windows.
 - Lenovo Legion Pro 5 16AFR10.
 - 24-zone RGB keyboard, enumerated as `VID_048D&PID_C195`.
-- The full machine type/SKU beginning with `83F2` was not provided. It is not needed for the current preview integration.
+- Confirmed machine family `83F2` with C195 release 19.
 
 ## Color behavior requested
 
@@ -26,4 +26,4 @@ The original 24-cell bottom-band idea remains a possible later enhancement unles
 - Keep the app lightweight and simple, with fast startup and low processing overhead.
 - Use a small, understandable interface rather than a large control panel.
 - Keep analysis, preview UI, and keyboard output separated so a screen-preview bug cannot send HID reports.
-- Treat flickering from the earlier dynamic keyboard experiment as an unresolved problem. The user observed it; the root cause is not established.
+- The user saw flicker with the older dynamic experiment. Check visible stability with the new LampArray path before claiming the issue is fully resolved.

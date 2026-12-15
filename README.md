@@ -2,7 +2,7 @@
 
 KeyboardSync is a modular screen-to-keyboard color prototype for Windows. It is being developed for a Lenovo Legion Pro 5 16AFR10 with a 24-zone RGB keyboard (`VID_048D&PID_C195`).
 
-The project includes a modular screen-analysis core, a safe console preview, an experimental direct-HID writer, and a captured profile-update path for the C195 device. The full-screen preview has an explicit Start/Stop control for keyboard sync; it does not open HID on launch.
+For live full-screen sync, double-click **Open-KeyboardSync-Screen-Preview.bat** after setup and press **Start sync**. The preview targets 30 fps and applies one smoothed color to all 24 zones. It includes white. **Stop sync** releases control to the keyboard. Starting the preview alone leaves the keyboard untouched.
 
 ## What it does today
 
@@ -12,7 +12,7 @@ The project includes a modular screen-analysis core, a safe console preview, an 
 - Uses the sampled area's average color by default; you can switch to its most frequent quantized color.
 - Smooths color changes to reduce flicker.
 - Prints the colors as a dry-run by default.
-- Can send the shared color to the Legion C195 HID interface through either an experimental direct stream or an explicitly confirmed saved-profile update.
+- Uses the C195 control interface and the standard HID LampArray interface together for temporary preview sync.
 - Includes a full-screen dominant-hue preview that can stay screen-only or sync one shared color to all 24 zones on demand.
 
 The default `bottom-uniform` policy samples the bottom 10% to 15% of the screen, analyzes that entire band as one region, and repeats the resulting color for all 24 zones. This gives the whole keyboard one shared color that follows the screen's lower edge. The default `average` picker averages the sampled pixels; use `--picker dominant` to select the most frequent 4-bit RGB color bin instead. `bottom-band` remains available for independent colors per zone, and `uniform` samples the full screen as one shared color.
@@ -69,13 +69,13 @@ Run the dry-run continuously at 20 frames per second, using one shared bottom-ba
 keyboardsync --mode bottom-uniform --monitor 1 --fps 20 --frames 0
 ```
 
-After checking the preview, enable the experimental direct-HID output explicitly:
+The following CLI command is a legacy direct-mode experiment. The tested C195 ignored this type of color update. Use the screen preview above for live sync.
 
 ```powershell
 keyboardsync --backend legion-c195 --confirm-device --mode bottom-uniform --band-height 0.125 --picker average --monitor 1 --fps 20 --smoothing 0.2 --color-deadband 3 --c195-direct-refresh once --frames 0
 ```
 
-The C195 backend reads the active profile, enables direct mode once, and sends zone colors only when the filtered output changes. The C195 `D0/A1` streaming path remains unverified. `--c195-direct-refresh each-frame` reasserts direct mode before every changed color frame for a controlled comparison; use it only if the one-time mode does not hold. The backend does not save or switch profiles or change brightness, and it asks the keyboard to leave direct mode on normal exit or Ctrl+C.
+The CLI `legion-c195` backend reads the active profile, enables direct mode once, and sends zone colors only when the filtered output changes. `--c195-direct-refresh each-frame` reasserts direct mode before each update. This still left all zones red on the tested C195.
 
 The captures also show Legion Space updating a static lighting profile with report `0xCB`. The optional `legion-c195-profile` backend uses that captured report format to write one shared color to the 24 zones of a selected profile. This changes the saved profile; it is not a confirmed low-latency streaming API. It is restricted to uniform color modes, requires both confirmation flags and an explicit profile ID, and repeated updates are capped at 2 frames per second. The captures used profile ID `5`; using that ID can replace its saved static-color settings. Start with a one-frame dry-run unless you have decided to overwrite a profile.
 
@@ -105,7 +105,7 @@ Double-click `Open-KeyboardSync-Screen-Preview.bat` to open a small always-on-to
 
 The overlay window is masked out of its own sample so the displayed swatch cannot feed back into the detected color. It shows the selected hex color, histogram weight, color and white coverage, measured rate, and frame counter. On Windows it uses GDI to sample at 64×36, requests 1 ms timer resolution while open, and targets 30 fps. The timer request is released when the preview closes. Press **Pause** to hold screen analysis.
 
-Keyboard output stays off until **Start sync** is pressed. This opens the C195 direct HID backend and sends the smoothed selected color to all 24 zones only when the output color changes. Before each changed `A1` update, the preview reasserts temporary `D0` direct mode. It does not modify a saved profile. **Stop sync** and **Close** attempt to return control to firmware lighting. The direct stream remains experimental: the reassert behavior is reported for a related Gen10 controller, not verified for this C195 keyboard, and earlier dynamic runs showed flickering or unstable tracking. The status says **Sent** when HIDAPI accepts a report; the keyboard does not acknowledge that its LEDs visibly changed. Watch the LEDs and press **Stop sync** if flicker returns. The default screen analysis rate is 30 frames per second.
+**Start sync** opens the C195 control and LampArray interfaces, requests temporary control once and sends the filtered color when it changes. **Sent** shows that output. **24/24 reported** shows the last matching controller readback. It updates about once per second, so its color can trail the latest frame. If the zones disagree or stop following recent updates, sync stops with an error. **Stop sync** and **Close** return control to firmware. The preview never saves a profile.
 
 You can also start it from a terminal with `.venv\Scripts\python.exe -m keyboardsync.preview`. Add `--monitor 2` for another monitor or `--fps 5` for a slower update rate.
 
@@ -119,9 +119,9 @@ keyboardsync --mode uniform --frames 1
 
 ## Hardware status and limitations
 
-The backend targets `VID_048D&PID_C195`, HID usage page `0xFF89`, usage `0x07`. OpenRGB's generic controller contains Gen10 `0xD0` and `0xA1` handlers, but its controller UI treats C195 as keyboard-only and does not expose Direct mode for it. Its reported hardware streaming validation is for related PID `0xC197`. The C195 direct stream is therefore still an experiment. Another C195 owner describes 24 physical vertical strips; we sample left to right to match your requested screen effect, but the exact physical LED ID order is still unverified on this Windows machine. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
+The preview checks for `048D:C195` interface 0 (`0xFF89:0x07`) and interface 1 (`0x59:0x01`). The tested 16AFR10 reported release 19. The controller reported green and blue across all 24 zones in a brief hardware check. Stop restored the original red. Brightness and profile were unchanged. See [the protocol notes](docs/DEVICE-PROTOCOL.md).
 
-The user has reported that manually selected colors change the keyboard LED. Continuous screen tracking through the C195 `D0/A1` stream remains experimental and has shown flicker or unstable updates in prior runs. The project never starts writing automatically: the CLI requires explicit flags and the preview requires **Start sync**. Profile updates additionally require `--confirm-profile-write` and `--profile-id`, and persist in the chosen profile. Direct mode is restored on normal shutdown; a forced process termination or system crash can bypass that cleanup.
+The controller cannot measure what the LEDs look like. Check visible stability on a changing screen and press **Stop sync** if needed. Forced termination may skip cleanup. The manual picker changes a saved profile and should stay separate from live sync.
 
 No SyncRGB or ASUS driver source was copied into this project. The original repository is used as a behavioral reference only.
 
@@ -134,6 +134,7 @@ src/keyboardsync/
   cli.py           command-line entry point
   gui.py           preset and custom color picker window
   hue_analysis.py  full-screen weighted dominant-hue analyzer
+  lamp_array.py    temporary C195 control, range updates and zone readback
   models.py        RGB and zone-frame types
   pipeline.py      policy + smoothing orchestration
   policies.py      shared bottom-band and per-cell color policies

@@ -42,6 +42,8 @@ class LegionC195HIDBackend:
     PRODUCT_ID = 0xC195
     USAGE_PAGE = 0xFF89
     USAGE = 0x07
+    LAMP_PAGE = 0x59
+    LAMP_USAGE = 0x01
     REPORT_ID = 0x07
     REPORT_SIZE = 960
     GET_ACTIVE_PROFILE = 0xCA
@@ -123,10 +125,15 @@ class LegionC195HIDBackend:
                 "usage_page": int(device.get("usage_page", 0)),
                 "usage": int(device.get("usage", 0)),
                 "interface_number": int(device.get("interface_number", -1)),
+                "release_number": int(device.get("release_number", 0)),
                 "product_string": device.get("product_string"),
                 "is_lighting_interface": (
                     int(device.get("usage_page", 0)) == cls.USAGE_PAGE
                     and int(device.get("usage", 0)) == cls.USAGE
+                ),
+                "is_lamp_array": (
+                    int(device.get("usage_page", 0)) == cls.LAMP_PAGE
+                    and int(device.get("usage", 0)) == cls.LAMP_USAGE
                 ),
                 "path": device.get("path"),
             }

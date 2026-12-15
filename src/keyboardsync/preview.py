@@ -128,9 +128,12 @@ class ScreenColorPreview:
         self.keyboard_backend: Any | None = None
         self.sync_smoother: ExponentialSmoother | None = None
         self.last_sent_color: RGB | None = None
+        self.last_reported_color: RGB | None = None
         self.latest_color: RGB | None = None
 
         root.title("KeyboardSync - Screen Color Preview")
+        # Let wrapped error messages grow the window on scaled displays.
+        root.minsize(410, 370)
         root.geometry(self._initial_geometry())
         root.resizable(False, False)
         root.attributes("-topmost", True)
@@ -290,7 +293,7 @@ class ScreenColorPreview:
     def _initial_geometry(self) -> str:
         left = max(0, self.monitor["left"] + 24)
         top = max(0, self.monitor["top"] + 54)
-        return f"410x370+{left}+{top}"
+        return f"+{left}+{top}"
 
     def _overlay_rect(self) -> tuple[int, int, int, int]:
         left, top, right, bottom = _native_window_bounds(self.root)
@@ -376,7 +379,7 @@ class ScreenColorPreview:
             self.status.set("Paused · screen analysis paused")
             if self.keyboard_backend is not None:
                 held = self.last_sent_color.hex if self.last_sent_color else "current color"
-                self.sync_status.set(f"Paused · keyboard holds {held}")
+                self.sync_status.set(f"Paused · last sent {held}")
         else:
             self.status.set("Live screen analysis")
             if self.keyboard_backend is not None:
@@ -397,22 +400,12 @@ class ScreenColorPreview:
         self.root.update_idletasks()
         try:
             # Import/open HID only after the user presses Start sync.
-            from keyboardsync.backend import LegionC195HIDBackend
+            from keyboardsync.lamp_array import LegionC195LampArray
 
-            self.keyboard_backend = LegionC195HIDBackend(
-                reassert_direct_mode_each_frame=True
-            )
+            self.keyboard_backend = LegionC195LampArray()
         except Exception as error:
             self.keyboard_backend = None
-            detail = str(error)
-            if (
-                "HID interface not found" in detail
-                or "No Legion C195 lighting HID interface found" in detail
-            ):
-                status = "C195 lighting interface not detected · check --list-hid"
-            else:
-                status = f"Could not start sync · {type(error).__name__}"
-            self.sync_status.set(status)
+            self.sync_status.set(f"Could not start sync · {str(error)[:78]}")
             self.sync_status_label.configure(fg=ERROR)
             print(f"keyboardsync-preview: could not start sync: {error}", file=sys.stderr)
             return
@@ -425,9 +418,7 @@ class ScreenColorPreview:
             activebackground="#8A4855",
         )
         self.mode_badge.configure(text="SYNC ACTIVE", fg=SUCCESS)
-        self.sync_status.set(
-            "D0 refresh per update · all 24 zones · experimental"
-        )
+        self.sync_status.set("Waiting for the first screen color")
         self.sync_status_label.configure(fg=SUCCESS)
         if self.latest_color is not None:
             self._sync_color(self.latest_color)
@@ -436,31 +427,34 @@ class ScreenColorPreview:
         if self.keyboard_backend is None or self.sync_smoother is None:
             return
         filtered_color = self.sync_smoother.apply((color,))[0]
-        if filtered_color == self.last_sent_color:
-            return
-
-        frame = ZoneFrame(
-            colors=(filtered_color,) * 24,
-            captured_at=datetime.now(timezone.utc),
-        )
         try:
-            self.keyboard_backend.send(frame)
+            changed = filtered_color != self.last_sent_color
+            if changed:
+                frame = ZoneFrame(
+                    colors=(filtered_color,) * 24,
+                    captured_at=datetime.now(timezone.utc),
+                )
+                self.keyboard_backend.send(frame)
+                self.last_sent_color = filtered_color
+            reported = self.keyboard_backend.check_output()
+            if reported is not None:
+                self.last_reported_color = reported
+            if changed or reported is not None:
+                check = (
+                    f"24/24 reported {self.last_reported_color.hex}"
+                    if self.last_reported_color else "Checking keyboard…"
+                )
+                self.sync_status.set(f"Sent {filtered_color.hex} · {check}")
         except Exception as error:
-            print(f"keyboardsync-preview: sync write failed: {error}", file=sys.stderr)
-            self._stop_keyboard_sync(
-                f"Sync stopped after a write error ({type(error).__name__})"
-            )
-            return
-
-        self.last_sent_color = filtered_color
-        self.sync_status.set(f"Sent {filtered_color.hex} to all 24 zones")
-        self.sync_status_label.configure(fg=SUCCESS)
+            print(f"keyboardsync-preview: sync failed: {error}", file=sys.stderr)
+            self._stop_keyboard_sync(f"Sync stopped · {str(error)[:78]}")
 
     def _stop_keyboard_sync(self, message: str | None = None) -> None:
         backend = self.keyboard_backend
         self.keyboard_backend = None
         self.sync_smoother = None
         self.last_sent_color = None
+        self.last_reported_color = None
         self.sync_button.configure(
             text="Start sync",
             bg="#245A77",
@@ -482,7 +476,7 @@ class ScreenColorPreview:
             print(f"keyboardsync-preview: failed to stop sync: {error}", file=sys.stderr)
             return
 
-        self.sync_status.set(message or "Sync stopped · firmware lighting restored")
+        self.sync_status.set(message or "Sync stopped · keyboard control released")
         self.sync_status_label.configure(fg=ERROR if message else SUCCESS)
 
     def close(self) -> None:
@@ -535,8 +529,13 @@ def main() -> int:
                 monitor_index=args.monitor,
                 fps=args.fps,
             )
-            preview.start()
-            root.mainloop()
+            try:
+                preview.start()
+                root.mainloop()
+            finally:
+                # Ctrl+C or root.quit() can skip the window close callback.
+                if preview.keyboard_backend is not None:
+                    preview.keyboard_backend.close()
     except (OSError, RuntimeError, ValueError) as error:
         print(f"keyboardsync-preview: {error}", file=sys.stderr)
         return 2

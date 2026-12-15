@@ -7,10 +7,10 @@ Windows GDI capture (scaled to 64×36)
         ↓
 DominantHueAnalyzer
         ├──→ Tkinter always-on-top preview (screen-only on launch)
-        └──→ optional smoothing/deadband → 24-color ZoneFrame → C195 D0/A1 backend
+        └──→ optional smoothing/deadband → 24-color ZoneFrame → C195 LampArray
 ```
 
-The screen preview stays screen-only on launch. It imports no HID backend until the user presses **Start sync**. While sync is active, each selected color is filtered with `ExponentialSmoother(alpha=0.2, deadband=3)`, repeated across all 24 zones, and passed to the direct C195 backend only when the filtered color changes. The preview reasserts `D0` before each changed `A1` report; this follows related Gen10 controller guidance and remains unverified for this exact C195 keyboard. It does not use the profile-writing backend, and the UI reports a successful HIDAPI send rather than claiming the device acknowledged a visible change.
+The preview opens [`lamp_array.py`](../src/keyboardsync/lamp_array.py) only on **Start sync**. It applies `ExponentialSmoother(alpha=0.2, deadband=3)` to the selected color and sends a uniform frame on changes. The backend validates both interfaces and the 24 lamps, requests control once, and uses a single range update per changed frame. It polls all zones even if the color stays constant. ExitStack releases LampArray control before returning the keyboard to firmware mode and closing both handles.
 
 ### Capture
 
@@ -41,7 +41,7 @@ MonitorCapture → ColorPipeline → ColorPolicy → EMA smoothing/deadband → 
 - `policies.py` contains full-screen, bottom-band, bottom-uniform, and solid-color policies.
 - `pipeline.py` coordinates capture-derived policy results, smoothing, and output.
 - `smoothing.py` implements per-zone exponential smoothing.
-- `backend.py` defines the output boundary and contains the console dry run plus the two experimental C195 writers. The preview uses only the `D0/A1` direct-stream writer after explicit user action; the `0xCB` profile writer remains separate.
+- `backend.py` defines the output boundary, HID enumeration, the console dry run and the legacy `D0/A1` and saved-profile `0xCB` writers. The overlay uses neither writer.
 - `cli.py` makes dry run the default and requires explicit flags for device output.
 - `gui.py` is the separate color-picker app; its Apply action writes one shared color to saved profile 5. It is not part of the screen preview.
 

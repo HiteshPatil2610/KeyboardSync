@@ -1,16 +1,38 @@
 # Legion C195 HID protocol notes
 
-These notes record protocol facts used by the optional Windows output backend. They are a clean-room implementation based on public references; no driver source code was copied into KeyboardSync.
+These notes combine public references, filtered Legion Space captures, the behavior of Lenovo's installed 24-zone lighting component, and controlled hardware tests. KeyboardSync contains no copied driver code.
 
 ## Device selection
 
-The backend selects Lenovo `VID_048D`, product `PID_C195`, and the HID interface with usage page `0xFF89` and usage `0x07`. Matching only the VID/PID could select a different interface, so the usage fields are checked before opening the device. `keyboardsync --list-hid` reports interface metadata without sending reports.
+The screen preview checks for one C195 (`048D:C195`) control interface 0 (`0xFF89:0x07`) and one LampArray interface 1 (`0x0059:0x01`). The tested release is 19, the minimum in the installed Lenovo 24-zone configuration. `--list-hid` reports these as `is_lighting_interface` and `is_lamp_array` without opening either handle.
+
+## Preview protocol on the 16AFR10
+
+The installed Lenovo SmartEngine 1.6.176.10092 component `SEBasicLighting64.dll` has a 24-zone implementation of `SwitchDynamicMode`. It uses the 960-byte report below with a one-byte payload. Other models may use different lengths. All vendor requests below are padded to 960 bytes with zeros. Standard reports use their exact lengths. See the [USB-IF LampArray specification](https://www.usb.org/sites/default/files/hutrr84_-_lighting_and_illumination_page.pdf) for the standard fields.
+
+| Step | Interface | Feature reports in hex |
+| --- | --- | --- |
+| Check capabilities | LampArray | Read report 1 for a count of 24. Request each lamp with `02 <index LE16>` and read report 3. Check the index, RGB levels, intensity and programmability. |
+| Read all zones | Vendor | Send `07 03 BC 03`, read report 7. Expect `07 03 7C 00` followed by 24 records of `<ID LE16> R G B`. The first 124 bytes include the header. IDs run from 1 through 24. |
+| Request app control once | Vendor | `07 AA 01 00 00`, wait 150 ms. |
+| Disable autonomous lighting | LampArray | `06 00`, wait 50 ms. |
+| Update all lamps | LampArray | `05 01 00 00 17 00 R G B 01`. Complete update, inclusive indices 0 through 23 and intensity 1. |
+| Release in order | LampArray then vendor | `06 01` then `07 AA 01 00 01`. Attempt both even if the first release fails. |
+
+The preview reads the zones before requesting control, about 180 ms after the first color and then about once per second during active analysis. All 24 zones must agree on a color sent or in effect within the last 250 ms. This tolerance accounts for frames in flight. A failed check stops sync. The readback measures controller state. It cannot measure emitted light.
+
+### Hardware checks on 2026-12-15
+
+- The existing filtered captures contained 556 valid 24-zone replies. In the second lighting capture, frame 280 reported the new blue after the static write in frame 275.
+- On the 16AFR10, the original `D0/A1` blue update with direct mode refreshed and a separate standard green range update both left 24 zones reporting red at 180 ms and 1 second.
+- With Lenovo's handoff, green and blue both matched all 24 zones at both checks in the same session. The patched preview also sent `#158EDD` from a test image and read that exact value back on every zone.
+- Release returned all zones to the original red. Profile 5 and brightness 9 remained unchanged. No saved-profile command was used. Windows Dynamic Lighting was off during the checks. Sustained tracking and perceived flicker need visual assessment.
 
 ## 24-zone layout
 
-OpenRGB represents the 24 LED IDs `0x01` through `0x18` as a logical four-row, six-column matrix, with `id = row * 6 + column + 1`. That software topology does not prove the physical LEDs form four horizontal bands. A C195 owner on a related Legion 5 Pro model describes 24 equally thin vertical lighting strips. `bottom-band` samples 24 equal-width strips and maps them left-to-right to IDs `1..24`; `bottom-uniform` instead sends one shared color to all 24 IDs, so physical zone orientation does not matter for that mode. Add `--reverse-zones` to `bottom-band` if the visible order is mirrored. This physical mapping remains to be confirmed on the user's 16AFR10.
+The tested LampArray reports increasing X coordinates for indices 0 through 23. OpenRGB's software layout uses a four-row, six-column grid of vendor IDs 1 through 24. The physical per-strip order still needs a visual test. The preview sends one color to the entire range, so orientation has no effect.
 
-## Direct streaming reports
+## Legacy CLI direct and saved-profile reports
 
 Reports use report ID `0x07` and a 960-byte feature-report buffer. Gen10 stores payload length as a little-endian 16-bit value in bytes 2–3.
 
@@ -22,9 +44,9 @@ Reports use report ID `0x07` and a 960-byte feature-report buffer. Gen10 stores 
 | Disable direct mode | `07 D0 02 00 02 <profile> ...` | Return control to the firmware profile during orderly shutdown. |
 | Update one saved profile color | `07 CB 46 00 <profile> <captured static-color fields> <red> <green> <blue> 18 <24 little-endian zone IDs>` | Apply one shared static color to LED IDs `0x01..0x18` in the selected saved profile. |
 
-Important limitation: OpenRGB's generic controller has `0xD0` and `0xA1` handlers for Gen10 packets, but its RGB controller identifies C195 as keyboard-only and does not expose its Direct mode. The user's Legion Space capture shows C195 static-color profile-group updates (`0xCB`); the reported direct-stream hardware validation is for related PID `0xC197`. The user reports that a manual C195 direct-stream color command changed the keyboard LED, while earlier dynamic tracking flickered or failed to follow changes reliably. This remains user-observed evidence, not a validated high-rate contract for the 16AFR10.
+OpenRGB's generic Gen10 code handles `0xD0` and `0xA1`. Its reported hardware validation is for `0xC197`. The refreshed direct-mode test failed on this C195.
 
-KeyboardSync keeps both hardware paths opt-in. The command-line `legion-c195` backend uses the experimental `D0/A1` stream and sends `D0` once at startup by default. Its optional `--c195-direct-refresh each-frame` setting reasserts `D0` before each changed `A1` frame. The screen-preview **Start sync** control now uses that refresh behavior because the user saw no visible LED change even though HIDAPI reported successful writes. OpenRGB's Gen10 notes report that direct updates may be ignored without reasserting `D0`, but its demonstrated device was the related C197, not this C195. This is a protocol hypothesis for the preview, not proof of C195 support, and repeated mode reports may also cause flicker. The preview status says **Sent** when the HID write call succeeds; the keyboard provides no visual confirmation to the app. The `legion-c195-profile` backend builds a uniform `0xCB` report from the captured packet layout, but it modifies the selected saved profile and is not a confirmed low-latency streaming contract. It requires `--confirm-device`, `--confirm-profile-write`, and an explicit `--profile-id`; repeated updates are limited to 2 FPS. The capture targeted profile ID `5`. The project does not send any report automatically.
+The `legion-c195` CLI backend sends `D0` once by default. `--c195-direct-refresh each-frame` requests the legacy per-frame experiment. The separate `legion-c195-profile` backend modifies a saved profile using `0xCB`. It requires `--confirm-device`, `--confirm-profile-write` and `--profile-id`. Repeated writes are capped at 2 FPS. Neither backend runs in the preview.
 
 ## Evidence and limits
 
@@ -37,4 +59,4 @@ KeyboardSync keeps both hardware paths opt-in. The command-line `legion-c195` ba
 - [HIDAPI's Python package documentation](https://trezor.github.io/cython-hidapi/api.html) documents interface enumeration, `usage_page`/`usage`, feature report reads and writes, and the `hid.device` API used by the optional backend.
 - User-provided `legion-lighting2-c195-filtered.pcap` (SHA-256 `046BB9D90B4A443FC5BD36EF3F5BF6176C5D12594F5306DFEFA3239B15CCA754`): frames 107 and 189 contain the same 960-byte `SET_REPORT` request, command `0xCB`, profile `0x05`, shared RGB `FF 00 00`, and IDs `01..18`; frame 275 contains the same fields with RGB `15 8E DD`. This establishes the captured packet layout and observed colors, not that replaying it continuously is safe or responsive.
 
-The screen-preview integration opens the direct backend only after the user presses **Start sync**. It sends the same smoothed color to all 24 zones and uses no `0xCB` profile writes. The user's earlier report of flickering makes visual checking necessary. The profile backend leaves its selected profile data changed; normal shutdown only closes its HID handle. The direct backend attempts to disable direct mode on orderly shutdown, but forced termination can skip cleanup.
+The preview only opens HID on **Start sync**. Stop, Close and handled errors attempt release. A forced process termination may skip cleanup. The separate manual picker changes saved profile 5. Closing the picker leaves its selected color saved.

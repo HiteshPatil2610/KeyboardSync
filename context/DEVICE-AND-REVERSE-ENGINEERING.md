@@ -5,17 +5,17 @@
 - Lenovo Legion Pro 5 16AFR10 running Windows.
 - Keyboard: 24-zone RGB.
 - HID ID: `VID_048D&PID_C195` (decimal `1165:49557`).
-- The lighting interface observed in HID enumeration is usage page `0xFF89`, usage `0x07`.
+- The preview needs interface 0 (`0xFF89:0x07`) and interface 1 (`0x59:0x01`). Device release 19 was tested.
 
 ## What the evidence says
 
 - User-provided USBPcap captures show Legion Space sending a C195 `SET_REPORT` with command `0xCB` to set a shared static color in profile `0x05`; one captured packet contained red (`FF 00 00`) and another contained blue (`15 8E DD`). This is evidence of the Legion Space packet shape, not proof that it is a safe or responsive ambient-lighting stream.
-- The project has an experimental `D0/A1` direct-stream backend based on public OpenRGB references. C195 direct mode is not established by the cited hardware validation, which is for related PID `0xC197`.
-- OpenRGB's Gen10 C197 implementation notes say direct color updates may be ignored unless `D0` is reasserted before streaming updates. The preview now does this before every changed `A1` report as a testable hypothesis; C195 behavior remains unverified.
+- The `D0/A1` CLI experiment comes from public OpenRGB work on the related C197. On this C195, the controller still reported red on all 24 zones after direct blue, even with a per-frame refresh.
+- A standard LampArray green update also left all 24 zones red until the Lenovo `07 AA 01 00 00` handoff was added. With it, green and blue both matched all 24 zone readbacks.
 - The saved-profile `0xCB` path is separate and can alter the chosen saved profile. It is capped at 2 FPS and requires explicit confirmation flags and a profile ID.
-- The user reports manually selected colors can change the keyboard LED. Earlier dynamic runs showed flicker or held the existing lighting instead of following color consistently. The exact cause remains unknown; a competing lighting service, device mode, or undocumented protocol behavior may be involved.
-- The latest HID listing from the user's machine finds the exact lighting interface (`0xFF89:0x07`). The preview previously displayed `Synced #... to all 24 zones`, but the keyboard did not visibly change. That status only proved the HIDAPI call returned without an error; the device does not acknowledge a visible LED update.
-- The preview stays screen-only until the user presses Start sync. That control uses the experimental `D0/A1` backend, reasserts `D0` before each changed `A1` update, never updates a saved profile, and attempts to disable direct mode on Stop or Close.
+- The manual picker writes a persistent profile. The user reported it works. The preview now requests temporary control once per session and uses only LampArray range updates for color.
+- The updated preview sent `#158EDD` from a test image. All zones reported `#158EDD`. On Stop they returned to `#FF0000` with profile 5 and brightness 9 unchanged. The user still needs to judge long-running visual stability.
+- **Start sync** is opt-in. On Stop, Close or a sync failure, send LampArray `06 01` then Lenovo `07 AA 01 00 01`. A forced kill can interrupt cleanup.
 
 ## Safe assumptions for handoff
 

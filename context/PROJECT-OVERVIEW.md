@@ -11,7 +11,7 @@ The user wants an ambient effect based on screen color. The longer-term concept 
 - Keep the overlay screen-only until the user presses Start sync.
 - Analyze the entire selected display using a weighted hue histogram, with a separate white candidate and a neutral average fallback.
 - Update at a 30 frames/sec target and display the measured rate so the user can judge responsiveness.
-- When requested, apply the selected color to all 24 zones through temporary C195 direct mode, with output smoothing and change filtering.
+- When requested, use Lenovo's temporary control switch and HID LampArray to apply a single filtered color to all 24 zones. Check the reported zone colors while running.
 
 ## Environment and launch
 
@@ -23,7 +23,7 @@ The user wants an ambient effect based on screen color. The longer-term concept 
 
 ## Boundaries
 
-Screen analysis and keyboard output remain separate systems. Preview launch is screen-only; HID opens only after the user presses Start sync. The active preview integration uses the experimental direct stream and must never write to a saved profile.
+Screen analysis and keyboard output remain separate. The preview opens HID only after Start sync. It uses temporary LampArray control and must never write to a saved profile.
 
 ## Repository map
 

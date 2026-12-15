@@ -1,4 +1,4 @@
-"""Always-on-top screen color preview; this module never writes to a keyboard."""
+"""Screen-color preview with optional, explicit Legion C195 synchronization."""
 
 from __future__ import annotations
 
@@ -9,12 +9,15 @@ import time
 import tkinter as tk
 from collections import deque
 from ctypes import wintypes
+from datetime import datetime, timezone
 from tkinter import font as tkfont
 from typing import Any
 
 from keyboardsync.capture import MonitorCapture
 from keyboardsync.hue_analysis import DominantHueAnalyzer, HueAnalysis
+from keyboardsync.models import RGB, ZoneFrame
 from keyboardsync.preview_capture import GdiPreviewCapture
+from keyboardsync.smoothing import ExponentialSmoother
 
 
 BACKGROUND = "#101820"
@@ -23,6 +26,7 @@ TEXT = "#F4F7FA"
 MUTED = "#B5C1CC"
 ACCENT = "#75B7FF"
 ERROR = "#FF8A8A"
+SUCCESS = "#80D5A6"
 
 
 def _hue_name(hue_degrees: int) -> str:
@@ -98,7 +102,7 @@ class _WindowsTimerResolution:
 
 
 class ScreenColorPreview:
-    """Capture a monitor, display its dominant hue, and mask this window."""
+    """Capture a monitor and optionally mirror its selected color to C195."""
 
     def __init__(
         self,
@@ -121,6 +125,10 @@ class ScreenColorPreview:
         self.frame_count = 0
         self.paused = False
         self.closed = False
+        self.keyboard_backend: Any | None = None
+        self.sync_smoother: ExponentialSmoother | None = None
+        self.last_sent_color: RGB | None = None
+        self.latest_color: RGB | None = None
 
         root.title("KeyboardSync - Screen Color Preview")
         root.geometry(self._initial_geometry())
@@ -151,13 +159,14 @@ class ScreenColorPreview:
             fg=TEXT,
             font=self.font_title,
         ).pack(side="left")
-        tk.Label(
+        self.mode_badge = tk.Label(
             header,
             text="SCREEN ONLY",
             bg=BACKGROUND,
             fg=ACCENT,
             font=self.font_note,
-        ).pack(side="right")
+        )
+        self.mode_badge.pack(side="right")
 
         sample_size = tk.Label(
             content,
@@ -222,6 +231,18 @@ class ScreenColorPreview:
         )
         self.status_label.pack(anchor="w")
 
+        self.sync_status = tk.StringVar(value="Keyboard sync off")
+        self.sync_status_label = tk.Label(
+            content,
+            textvariable=self.sync_status,
+            bg=BACKGROUND,
+            fg=MUTED,
+            font=self.font_note,
+            wraplength=370,
+            justify="left",
+        )
+        self.sync_status_label.pack(anchor="w", pady=(3, 0))
+
         controls = tk.Frame(content, bg=BACKGROUND)
         controls.pack(fill="x", pady=(9, 0))
         self.pause_button = tk.Button(
@@ -238,6 +259,20 @@ class ScreenColorPreview:
             cursor="hand2",
         )
         self.pause_button.pack(side="left")
+        self.sync_button = tk.Button(
+            controls,
+            text="Start sync",
+            command=self.toggle_keyboard_sync,
+            bg="#245A77",
+            fg=TEXT,
+            activebackground="#327396",
+            activeforeground=TEXT,
+            font=self.font_note,
+            padx=9,
+            pady=4,
+            cursor="hand2",
+        )
+        self.sync_button.pack(side="left", padx=(7, 0))
         tk.Button(
             controls,
             text="Close",
@@ -255,7 +290,7 @@ class ScreenColorPreview:
     def _initial_geometry(self) -> str:
         left = max(0, self.monitor["left"] + 24)
         top = max(0, self.monitor["top"] + 54)
-        return f"390x330+{left}+{top}"
+        return f"410x370+{left}+{top}"
 
     def _overlay_rect(self) -> tuple[int, int, int, int]:
         left, top, right, bottom = _native_window_bounds(self.root)
@@ -284,6 +319,7 @@ class ScreenColorPreview:
                     coordinate_size=self.source_size,
                 )
                 self.frame_count += 1
+                self.latest_color = result.color
                 self.frame_starts.append(frame_started)
                 cutoff = frame_started - 1.0
                 while self.frame_starts and self.frame_starts[0] < cutoff:
@@ -294,9 +330,12 @@ class ScreenColorPreview:
                     if elapsed > 0:
                         actual_fps = (len(self.frame_starts) - 1) / elapsed
                 self._show_result(result, actual_fps)
+                self._sync_color(result.color)
         except Exception as error:
             self.status.set(f"Preview error: {type(error).__name__}: {error}")
             self.status_label.configure(fg=ERROR)
+            if self.keyboard_backend is not None:
+                self._stop_keyboard_sync("Sync stopped because screen capture failed")
             print(f"keyboardsync-preview: {error}", file=sys.stderr)
         finally:
             if not self.closed:
@@ -334,13 +373,117 @@ class ScreenColorPreview:
         self.paused = not self.paused
         self.pause_button.configure(text="Resume" if self.paused else "Pause")
         if self.paused:
-            self.status.set("Paused · keyboard output disabled")
+            self.status.set("Paused · screen analysis paused")
+            if self.keyboard_backend is not None:
+                held = self.last_sent_color.hex if self.last_sent_color else "current color"
+                self.sync_status.set(f"Paused · keyboard holds {held}")
         else:
-            self.status.set("Live analysis · keyboard output disabled")
+            self.status.set("Live screen analysis")
+            if self.keyboard_backend is not None:
+                self.sync_status.set("Sync active · following selected screen color")
         self.status_label.configure(fg=MUTED)
+
+    def toggle_keyboard_sync(self) -> None:
+        if self.keyboard_backend is not None:
+            self._stop_keyboard_sync()
+            return
+        if self.paused:
+            self.sync_status.set("Resume screen analysis before starting sync")
+            self.sync_status_label.configure(fg=ERROR)
+            return
+
+        self.sync_status.set("Connecting to the Legion C195 lighting interface…")
+        self.sync_status_label.configure(fg=ACCENT)
+        self.root.update_idletasks()
+        try:
+            # Import/open HID only after the user presses Start sync.
+            from keyboardsync.backend import LegionC195HIDBackend
+
+            self.keyboard_backend = LegionC195HIDBackend()
+        except Exception as error:
+            self.keyboard_backend = None
+            detail = str(error)
+            if (
+                "HID interface not found" in detail
+                or "No Legion C195 lighting HID interface found" in detail
+            ):
+                status = "C195 lighting interface not detected · check --list-hid"
+            else:
+                status = f"Could not start sync · {type(error).__name__}"
+            self.sync_status.set(status)
+            self.sync_status_label.configure(fg=ERROR)
+            print(f"keyboardsync-preview: could not start sync: {error}", file=sys.stderr)
+            return
+
+        self.sync_smoother = ExponentialSmoother(alpha=0.2, deadband=3)
+        self.last_sent_color = None
+        self.sync_button.configure(
+            text="Stop sync",
+            bg="#713A45",
+            activebackground="#8A4855",
+        )
+        self.mode_badge.configure(text="SYNC ACTIVE", fg=SUCCESS)
+        self.sync_status.set("Temporary direct mode · all 24 zones · experimental")
+        self.sync_status_label.configure(fg=SUCCESS)
+        if self.latest_color is not None:
+            self._sync_color(self.latest_color)
+
+    def _sync_color(self, color: RGB) -> None:
+        if self.keyboard_backend is None or self.sync_smoother is None:
+            return
+        filtered_color = self.sync_smoother.apply((color,))[0]
+        if filtered_color == self.last_sent_color:
+            return
+
+        frame = ZoneFrame(
+            colors=(filtered_color,) * 24,
+            captured_at=datetime.now(timezone.utc),
+        )
+        try:
+            self.keyboard_backend.send(frame)
+        except Exception as error:
+            print(f"keyboardsync-preview: sync write failed: {error}", file=sys.stderr)
+            self._stop_keyboard_sync(
+                f"Sync stopped after a write error ({type(error).__name__})"
+            )
+            return
+
+        self.last_sent_color = filtered_color
+        self.sync_status.set(f"Synced {filtered_color.hex} to all 24 zones")
+        self.sync_status_label.configure(fg=SUCCESS)
+
+    def _stop_keyboard_sync(self, message: str | None = None) -> None:
+        backend = self.keyboard_backend
+        self.keyboard_backend = None
+        self.sync_smoother = None
+        self.last_sent_color = None
+        self.sync_button.configure(
+            text="Start sync",
+            bg="#245A77",
+            activebackground="#327396",
+        )
+        self.mode_badge.configure(text="SCREEN ONLY", fg=ACCENT)
+
+        if backend is None:
+            self.sync_status.set(message or "Keyboard sync off")
+            self.sync_status_label.configure(fg=ERROR if message else MUTED)
+            return
+        try:
+            backend.close()
+        except Exception as error:
+            self.sync_status.set(
+                f"Could not restore firmware lighting: {type(error).__name__}"
+            )
+            self.sync_status_label.configure(fg=ERROR)
+            print(f"keyboardsync-preview: failed to stop sync: {error}", file=sys.stderr)
+            return
+
+        self.sync_status.set(message or "Sync stopped · firmware lighting restored")
+        self.sync_status_label.configure(fg=ERROR if message else SUCCESS)
 
     def close(self) -> None:
         self.closed = True
+        self._stop_keyboard_sync()
         self.root.destroy()
 
 
@@ -348,7 +491,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="keyboardsync-preview",
         description=(
-            "Show a live dominant-hue preview of a monitor without writing to a keyboard."
+            "Preview the dominant screen color; keyboard sync starts only when requested in the UI."
         ),
     )
     parser.add_argument("--monitor", type=int, default=1)

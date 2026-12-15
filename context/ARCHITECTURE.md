@@ -6,11 +6,11 @@
 Windows GDI capture (scaled to 64×36)
         ↓
 DominantHueAnalyzer
-        ↓
-Tkinter always-on-top preview
+        ├──→ Tkinter always-on-top preview (screen-only on launch)
+        └──→ optional smoothing/deadband → 24-color ZoneFrame → C195 D0/A1 backend
 ```
 
-The screen preview is intentionally a separate path from the color-to-keyboard pipeline. It does not import or call `OutputBackend`, HID, or saved-profile code.
+The screen preview stays screen-only on launch. It imports no HID backend until the user presses **Start sync**. While sync is active, each selected color is filtered with `ExponentialSmoother(alpha=0.2, deadband=3)`, repeated across all 24 zones, and passed to the direct C195 backend only when the filtered color changes. It does not use the profile-writing backend.
 
 ### Capture
 
@@ -26,10 +26,10 @@ The screen preview is intentionally a separate path from the color-to-keyboard p
 
 ### Preview UI and timing
 
-- [`src/keyboardsync/preview.py`](../src/keyboardsync/preview.py) owns the small always-on-top Tkinter overlay, excludes its own window from sampling, exposes pause/close controls, and shows the color and rolling measured capture rate.
+- [`src/keyboardsync/preview.py`](../src/keyboardsync/preview.py) owns the always-on-top overlay, excludes its own window from sampling, exposes Pause, Start/Stop sync, and Close controls, and shows the color and rolling measured capture rate.
 - On Windows it targets 30 frames/sec by default. The scheduler subtracts the work time from each frame period and requests 1 ms timer resolution while the preview is open, releasing the request on exit. The GDI capture makes the target feasible on the user's 2560×1600 display.
 - This uses Microsoft's `timeBeginPeriod` / `timeEndPeriod` pair. Windows 10 version 2004 and later scopes the resolution request to the calling process; Windows documentation notes potential power/scheduling cost and that Windows 11 may not guarantee the higher resolution while the window is hidden or minimized. See [Microsoft's `timeBeginPeriod` reference](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod).
-- The overlay labels itself **SCREEN ONLY**. No smoothing is applied in this preview, so the swatch reflects each analyzed frame directly.
+- The overlay labels itself **SCREEN ONLY** until sync starts. The swatch reflects each analyzed frame directly; smoothing applies only to keyboard output.
 
 ## Separate screen-to-zone pipeline
 
@@ -41,7 +41,7 @@ MonitorCapture → ColorPipeline → ColorPolicy → EMA smoothing/deadband → 
 - `policies.py` contains full-screen, bottom-band, bottom-uniform, and solid-color policies.
 - `pipeline.py` coordinates capture-derived policy results, smoothing, and output.
 - `smoothing.py` implements per-zone exponential smoothing.
-- `backend.py` defines the output boundary and contains the console dry run plus the two experimental C195 writers.
+- `backend.py` defines the output boundary and contains the console dry run plus the two experimental C195 writers. The preview uses only the `D0/A1` direct-stream writer after explicit user action; the `0xCB` profile writer remains separate.
 - `cli.py` makes dry run the default and requires explicit flags for device output.
 - `gui.py` is the separate color-picker app; its Apply action writes one shared color to saved profile 5. It is not part of the screen preview.
 

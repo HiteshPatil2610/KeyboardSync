@@ -1,10 +1,10 @@
 # Progress tracker
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Current phase
 
-Build and verify the screen-color selection system before connecting it to the keyboard. The latest user request sets a 30 screen reads/sec target. The overlay remains screen-only.
+Connect the dominant-screen-color preview to the C195 keyboard using the existing direct stream. The user has asked to start syncing; keep it off on launch and provide a clear Start/Stop control.
 
 ## Completed
 
@@ -14,6 +14,8 @@ Build and verify the screen-color selection system before connecting it to the k
 - Changed the preview default to 30 fps, allowed `--fps` values from 1 through 30, and scheduled each frame based on remaining frame time.
 - Added a process-scoped 1 ms Windows timer-resolution request while the preview runs, matched with a release on exit.
 - Added a rolling measured-fps display.
+- Added an explicit Start/Stop preview control that applies the filtered selected color to all 24 zones through temporary `D0/A1` direct mode. The `0xCB` saved-profile path is not used.
+- Shortened the on-screen HID startup error and increased the preview window height so controls remain visible when the lighting interface is missing.
 - Updated the README for the 30 fps preview.
 - Added this handoff folder and root `CLAUDE.md`.
 
@@ -23,14 +25,15 @@ Build and verify the screen-color selection system before connecting it to the k
 - `python -m keyboardsync.preview --help` reports the 1–30 fps range.
 - Profiling showed 96×54 capture averaged 28.13 ms combined with analysis; a 64×36 sample averages 23.41 ms (capture 22.74 ms, analysis 0.67 ms), with a 30.80 ms p95 for capture. A 48×27 sample was slightly faster but has lower spatial detail.
 - Before timer tuning, the live overlay varied from 21.9 to 29.6 fps. With the 64×36 sample and a process-scoped 1 ms timer-resolution request, the visible overlay displayed 29.8/30 fps on the 2560×1600 monitor.
-- No keyboard backend was opened and no HID report was sent during this preview work.
+- The live screen preview was previously observed near 30 fps. No successful sync run has occurred in this iteration; the direct stream still needs the user's visual check once the interface enumerates. The user previously reported manual color writes changed the LED and earlier dynamic runs flickered.
+- The latest Start attempt failed during HID enumeration: the app could not find the C195 lighting interface and `hid.enumerate()` returned no matching devices. It failed before opening the interface or sending any reports. The user asked to stop sync; it remains off.
 
-## Current working tree
+## Current state
 
-This 30 fps change and the context handoff files are not yet committed. Check `git status` before further edits. The updated live preview process is open from verification; check the window list before launching another copy.
+The sync UI and refreshed handoff notes are in the local branch. Keep hardware output off until `--list-hid` shows the C195 lighting interface.
 
 ## Next steps
 
-1. Let the user view the live overlay and confirm its color choices update at the intended pace on their normal screen content.
-2. If the user reports visible misclassification or missed updates, tune the sampling/analysis path while preserving screen-only behavior; ask what screen content demonstrates the issue if needed.
-3. Only integrate keyboard output after the user asks to move to that phase. Keep the mapping and streaming limitations in `docs/DEVICE-PROTOCOL.md` visible.
+1. Once `--list-hid` shows the lighting interface, let the user choose when to press Start sync and observe the keyboard.
+2. If tracking flickers or stalls, compare report cadence and competing lighting control before changing the captured protocol.
+3. Keep the experimental stream and exact 24-zone mapping limitations in `docs/DEVICE-PROTOCOL.md` visible.

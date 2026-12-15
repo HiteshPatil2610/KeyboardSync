@@ -7,14 +7,15 @@ Keep the utilities small, quick to open, and easy to understand. They use standa
 ## Screen color preview
 
 - Window title: `KeyboardSync - Screen Color Preview`.
-- Compact dark, always-on-top overlay, marked **SCREEN ONLY**.
+- Compact dark, always-on-top overlay, marked **SCREEN ONLY** until sync starts.
 - Shows selected monitor and resolution, with the overlay excluded from the sample.
 - Displays the current color swatch, a plain-language color name, hex value, hue weight and color/white coverage.
 - Shows the rolling measured rate versus the target rate and an advancing frame counter.
-- Defaults to monitor 1 and 30 frames/sec; Pause/Resume and Close controls are available, and Escape closes the app.
-- The preview intentionally has no **Apply** or keyboard control. Keep it read-only with respect to the keyboard.
+- Defaults to monitor 1 and 30 frames/sec; Pause/Resume, Start/Stop sync, and Close controls are available, and Escape closes the app.
+- HID opens only after **Start sync**. The active state displays **SYNC ACTIVE**, sends one smoothed shared color to all 24 zones, and uses temporary direct mode. Stop/Close attempt to return control to firmware lighting.
+- The sync status identifies the experimental path, shows the most recently sent color, and displays errors if connection, writes, or cleanup fail.
 
-The sampled color is deliberately unsmoothed in this diagnostic view so the user can compare what the analyzer selected with what is on screen. Do not add temporal filtering here unless the user requests a change to the analysis behavior.
+The sampled color is deliberately unsmoothed in this diagnostic view so the user can compare what the analyzer selected with what is on screen. Apply smoothing only to keyboard output so the displayed analysis color remains clear.
 
 ## Color picker
 

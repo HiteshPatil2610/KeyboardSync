@@ -5,20 +5,21 @@
 - Windows.
 - Lenovo Legion Pro 5 16AFR10.
 - 24-zone RGB keyboard, enumerated as `VID_048D&PID_C195`.
-- The full machine type/SKU beginning with `83F2` was not provided. It is not needed for the current screen-only preview.
+- The full machine type/SKU beginning with `83F2` was not provided. It is not needed for the current preview integration.
 
 ## Color behavior requested
 
 The original desired lighting effect was to sample the bottom 10–15% of the screen, split it into 24 equal-width cells from left to right, and map the picked colors to 24 keyboard zones. The user then chose a simpler first stage: analyze the complete screen and pick one representative dominant color using a weighted hue histogram or another lightweight approach. White must be a valid selected color.
 
-The current first-stage requirements are:
+The current requirements are:
 
 - Analyze the complete selected screen, not only the bottom band.
 - Show the picked color in a small, always-on-top preview so the user can compare it with the screen.
 - Read the screen at a 30 frames/sec target and show the actual rate.
-- Keep this stage entirely screen-only. The user explicitly asked to test the color selection before connecting it to the keyboard.
+- Keep the preview screen-only on launch.
+- The user has now asked to sync the selected color to the keyboard. Add an explicit Start/Stop control that applies one shared, filtered color to all 24 zones. Do not write to a saved profile from this feature.
 
-After the user validates the selected colors, they may ask to connect this analyzer to the keyboard. That is a later phase and should preserve the original 24-cell bottom-band idea unless the user changes it.
+The original 24-cell bottom-band idea remains a possible later enhancement unless the user changes the screen-analysis rule.
 
 ## Product and implementation preferences
 
